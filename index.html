@@ -118,6 +118,13 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 #economicsPanel h2{color:#ff83c5}
 .econ-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.econ-item:last-child{border:0}.econ-item img{width:54px;height:54px;object-fit:cover;border-radius:9px;background:#222}.econ-item .econ-meta{flex:1;min-width:0}.econ-item .econ-meta b{display:block;overflow-wrap:anywhere}.econ-item .econ-meta small{display:block;color:var(--muted);font-size:11px}
 
+
+
+/* Economics model editor */
+.econ-selection{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;margin:12px 0;border:1px solid #85416b;border-radius:12px;background:rgba(255,73,170,.07)}.econ-selection .small{margin-top:3px}.econ-selection .btn{flex:0 0 auto}
+.econ-model-list{display:grid;gap:9px}.econ-model-card{padding:11px;border:1px solid var(--line);border-radius:12px;background:#151b29}.econ-model-head{display:flex;align-items:flex-start;gap:9px}.econ-model-head img,.econ-model-placeholder{width:52px;height:52px;flex:0 0 52px;object-fit:contain;background:#fff;border-radius:9px}.econ-model-placeholder{display:grid;place-items:center;background:var(--panel2);font-size:22px}.econ-model-title{flex:1;min-width:0}.econ-model-title b{display:block;overflow-wrap:anywhere}.econ-model-title small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.econ-variant{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(120,135,165,.16);font-size:12px}.econ-variant input{width:17px;height:17px;accent-color:#ff55b5;flex:0 0 auto}.econ-variant span{min-width:0;overflow-wrap:anywhere}.econ-model-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}.econ-model-actions .small{font-size:11px}
+.econ-editor{margin-top:14px;padding:13px;border:1px solid #a34b82;border-radius:13px;background:linear-gradient(145deg,rgba(92,30,69,.22),rgba(20,25,38,.96))}.econ-components-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:15px 0 8px}.econ-component{padding:10px;margin:8px 0;border:1px solid var(--line);border-radius:11px;background:#101722}.econ-component-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}.econ-component-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.econ-component-grid .field{padding:9px;font-size:13px}.econ-component .component-note{margin-top:7px}.econ-component .component-remove{padding:5px 9px;font-size:11px}
+@media(max-width:480px){.econ-selection{align-items:stretch;flex-direction:column}.econ-selection .btn{width:100%}.econ-model-head img,.econ-model-placeholder{width:44px;height:44px;flex-basis:44px}.econ-component-grid{grid-template-columns:1fr 1fr}.econ-components-head{align-items:flex-start}}
 </style>
 </head>
 <body><div class="wrap">
@@ -172,12 +179,23 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 </div>
 <div id="economicsTab" class="tab-pane hidden">
 <section class="panel" id="economicsPanel">
- <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Экономика · Каталог моделей</h2><button class="btn secondary compact-btn" id="economicsRefresh">↻ Обновить</button></div>
- <p class="small">На этом этапе переносим товары Ozon в новую базу. Каждый артикул пока создаётся отдельной моделью. Позже объединим одинаковые изделия разных цветов в общие модели — автоматически без риска ошибочного объединения.</p>
- <div class="grid" style="grid-template-columns:1fr 1fr"><div class="stat"><b id="economicsCount">—</b><span>артикулов в базе</span></div><div class="stat"><b id="economicsModels">—</b><span>моделей</span></div></div>
- <button class="btn primary wide" id="economicsImport" style="margin-top:12px">Импортировать каталог Ozon в экономику</button>
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Экономика · Модели изделий</h2><button class="btn secondary compact-btn" id="economicsRefresh">↻ Обновить</button></div>
+ <p class="small">Объединяй артикулы одного изделия в общую модель. Например, разные цвета одного держателя — одна модель и несколько артикулов. Объединение выполняется только вручную.</p>
+ <div class="grid" style="grid-template-columns:1fr 1fr"><div class="stat"><b id="economicsCount">—</b><span>артикулов</span></div><div class="stat"><b id="economicsModels">—</b><span>моделей изделий</span></div></div>
+ <button class="btn primary wide" id="economicsImport" style="margin-top:12px">↻ Импортировать / обновить каталог Ozon</button>
  <div id="economicsStatus" class="small" style="margin:9px 0"></div>
- <div id="economicsItems" class="list"><div class="small">Нажми импорт, чтобы добавить товары в новую базу.</div></div>
+ <div class="econ-selection"><div><b id="economicsSelectedCount">Выбрано артикулов: 0</b><div class="small">Отметь артикулы, которые относятся к одной физической модели.</div></div><button class="btn primary" id="economicsMerge" disabled>Объединить выбранные</button></div>
+ <label class="small" for="economicsSearch">Поиск по артикулу или названию</label><input class="field" id="economicsSearch" placeholder="Например, 21242- или держатель" style="margin:5px 0 10px">
+ <div id="economicsItems" class="econ-model-list"><div class="small">Загружаю каталог моделей…</div></div>
+ <div id="economicsEditor" class="econ-editor hidden">
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0;color:#ff83c5">Настройка модели</h3><button class="btn secondary compact-btn" id="economicsCancel">Закрыть</button></div>
+  <div class="small" id="economicsEditorHint" style="margin:6px 0 10px"></div>
+  <label class="small" for="economicsModelName">Название модели</label><input class="field" id="economicsModelName" placeholder="Например, держатель геймпада" style="margin:5px 0 9px">
+  <div class="grid" style="grid-template-columns:1fr 1fr"><div><label class="small" for="economicsWeight">Вес по умолчанию, г</label><input class="field" id="economicsWeight" type="number" min="0" step="0.1" placeholder="Например, 85"></div><div><label class="small" for="economicsMinutes">Время печати, мин</label><input class="field" id="economicsMinutes" type="number" min="0" step="1" placeholder="Например, 140"></div></div>
+  <div class="econ-components-head"><div><b>Компоненты изделия</b><div class="small">Для многоцветного набора добавь отдельную строку на каждый цвет/деталь.</div></div><button class="btn secondary compact-btn" id="economicsAddComponent">＋ Компонент</button></div>
+  <div id="economicsComponentsEditor"></div>
+  <button class="btn success wide" id="economicsSave" style="margin-top:12px">Сохранить модель и компоненты</button><div class="small" id="economicsSaveStatus" style="margin-top:8px"></div>
+ </div>
 </section>
 </div>
 </main><div class="foot">API-ключи Ozon не передаются в браузер. Запись остатков выполняется только после ручного подтверждения. Производственный тест не меняет склад.</div></div>
@@ -525,25 +543,111 @@ async function loadShippedStats(){
 }
 $('refreshShipped').onclick=loadShippedStats;
 
+let economicsData={items:[],models:[],components:[]};
+let economicsSelected=new Set(),economicsEditingModelId=null,economicsEditingVariantIds=[];
+function economicsCountSelection(){
+ $('economicsSelectedCount').textContent=`Выбрано артикулов: ${economicsSelected.size}`;
+ $('economicsMerge').disabled=economicsSelected.size<2;
+}
+function economicsGroupItems(){
+ const groups=new Map();
+ for(const item of economicsData.items){const key=String(item.model_id||'');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);}
+ return [...groups.entries()].map(([id,items])=>({id,items,model:economicsData.models.find(m=>String(m.id)===id)||{id,name:items[0]?.model_name||'Без названия'}}))
+  .sort((a,b)=>String(a.model.name).localeCompare(String(b.model.name),'ru',{sensitivity:'base'}));
+}
+function renderEconomicsCatalog(){
+ const q=String($('economicsSearch').value||'').trim().toLowerCase();
+ const allGroups=economicsGroupItems();
+ const groups=allGroups.filter(g=>!q||String(g.model.name||'').toLowerCase().includes(q)||g.items.some(x=>String(x.offer_id+' '+x.product_name).toLowerCase().includes(q)));
+ $('economicsCount').textContent=economicsData.items.length;$('economicsModels').textContent=allGroups.length;
+ const list=$('economicsItems');
+ list.innerHTML=groups.map(g=>{
+  const first=g.items[0]||{},selectedCount=g.items.filter(x=>economicsSelected.has(String(x.id))).length;
+  return `<div class="econ-model-card"><div class="econ-model-head">${first.image_url?`<img src="${esc(first.image_url)}" alt="" loading="lazy">`:'<div class="econ-model-placeholder">▦</div>'}<div class="econ-model-title"><b>${esc(g.model.name||'Без названия')}</b><small>${g.items.length} артикул(а) · ${g.items.map(x=>esc(x.offer_id)).join(' · ')}</small></div></div><div style="margin-top:8px">${g.items.map(x=>`<label class="econ-variant"><input type="checkbox" data-econ-variant="${esc(x.id)}" ${economicsSelected.has(String(x.id))?'checked':''}><span><b>${esc(x.offer_id)}</b> — ${esc(x.product_name||'')}</span></label>`).join('')}</div><div class="econ-model-actions"><span class="small">${selectedCount?`Выбрано здесь: ${selectedCount}`:`${g.items.length} артикул(а) в модели`}</span><button class="btn secondary compact-btn" data-econ-edit="${esc(g.id)}">Настроить модель</button></div></div>`;
+ }).join('')||'<div class="small">По этому запросу ничего не найдено.</div>';
+ list.querySelectorAll('[data-econ-variant]').forEach(el=>el.addEventListener('change',()=>{
+  const id=String(el.dataset.econVariant);if(el.checked)economicsSelected.add(id);else economicsSelected.delete(id);
+  economicsCountSelection();renderEconomicsCatalog();
+ }));
+ list.querySelectorAll('[data-econ-edit]').forEach(el=>el.addEventListener('click',()=>{
+  const group=allGroups.find(g=>String(g.id)===String(el.dataset.econEdit));if(group)openEconomicsEditor(group.items.map(x=>String(x.id)),group.id);
+ }));
+ economicsCountSelection();
+}
+function renderEconomicsComponents(rows){
+ const box=$('economicsComponentsEditor');
+ box.innerHTML=(rows||[]).map((c,i)=>`<div class="econ-component" data-component data-material-color-id="${esc(c.material_color_id||'')}"><div class="econ-component-top"><b>Компонент ${i+1}</b><button type="button" class="btn danger component-remove">Удалить</button></div><div class="econ-component-grid"><input class="field component-name" placeholder="Название детали" value="${esc(c.component_name||c.name||'')}"><input class="field component-color" placeholder="Цвет" value="${esc(c.color_name||c.spool_color||'')}"><input class="field component-weight" type="number" min="0" step="0.1" placeholder="Вес, г" value="${c.weight_g??''}"><input class="field component-qty" type="number" min="1" step="1" placeholder="Количество" value="${c.quantity??1}"></div><input class="field component-note" placeholder="Примечание (необязательно)" value="${esc(c.notes||'')}">${c.material_name?`<div class="small" style="margin-top:5px">Материал катушки: ${esc(c.material_name)} · ${esc(c.spool_color||'')}</div>`:''}</div>`).join('');
+ box.querySelectorAll('.component-remove').forEach(btn=>btn.addEventListener('click',()=>{btn.closest('[data-component]').remove();renumberEconomicsComponents();}));
+}
+function renumberEconomicsComponents(){$('economicsComponentsEditor').querySelectorAll('[data-component]').forEach((el,i)=>{const b=el.querySelector('.econ-component-top b');if(b)b.textContent=`Компонент ${i+1}`;});}
+function openEconomicsEditor(variantIds,modelId){
+ economicsEditingVariantIds=variantIds.map(String);economicsEditingModelId=String(modelId||'');
+ const selectedItems=economicsData.items.filter(x=>economicsEditingVariantIds.includes(String(x.id)));
+ const model=economicsData.models.find(x=>String(x.id)===economicsEditingModelId)||{};
+ const existingComponents=economicsData.components.filter(x=>String(x.model_id)===economicsEditingModelId);
+ $('economicsModelName').value=model.name||selectedItems[0]?.model_name||selectedItems[0]?.product_name||'';
+ $('economicsWeight').value=model.default_weight_g??'';$('economicsMinutes').value=model.default_print_minutes??'';
+ $('economicsEditorHint').textContent=`Артикулы модели: ${selectedItems.map(x=>x.offer_id).join(', ')||'не выбраны'}.`;
+ renderEconomicsComponents(existingComponents);$('economicsSaveStatus').textContent='';
+ $('economicsEditor').classList.remove('hidden');$('economicsEditor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function addEconomicsComponent(){
+ const rows=[...$('economicsComponentsEditor').querySelectorAll('[data-component]')].map(el=>({
+  component_name:el.querySelector('.component-name').value,color_name:el.querySelector('.component-color').value,
+  weight_g:el.querySelector('.component-weight').value,quantity:el.querySelector('.component-qty').value,
+  notes:el.querySelector('.component-note').value,material_color_id:el.dataset.materialColorId||''
+ }));
+ rows.push({component_name:'',color_name:'',weight_g:'',quantity:1,notes:''});renderEconomicsComponents(rows);
+}
+async function saveEconomicsModel(){
+ const name=$('economicsModelName').value.trim();if(!name){alert('Укажи название модели.');return;}
+ const componentRows=[...$('economicsComponentsEditor').querySelectorAll('[data-component]')];
+ const components=componentRows.map(el=>({
+  component_name:el.querySelector('.component-name').value.trim(),color_name:el.querySelector('.component-color').value.trim(),
+  weight_g:Number(el.querySelector('.component-weight').value||0),quantity:Number(el.querySelector('.component-qty').value||1),
+  notes:el.querySelector('.component-note').value.trim(),material_color_id:el.dataset.materialColorId||null
+ }));
+ for(let i=0;i<components.length;i++){
+  if(!components[i].component_name){alert(`Укажи название компонента №${i+1}.`);return;}
+  if(!Number.isFinite(components[i].weight_g)||components[i].weight_g<0||!Number.isInteger(components[i].quantity)||components[i].quantity<1){alert(`Проверь вес и количество компонента №${i+1}.`);return;}
+ }
+ const btn=$('economicsSave');btn.disabled=true;$('economicsSaveStatus').textContent='Сохраняю модель…';
+ try{
+  const saved=await api('/api/economics/models/save','POST',{
+   model_id:economicsEditingModelId||undefined,variant_ids:economicsEditingVariantIds,name,
+   default_weight_g:$('economicsWeight').value===''?null:Number($('economicsWeight').value),
+   default_print_minutes:$('economicsMinutes').value===''?null:Number($('economicsMinutes').value)
+  });
+  await api('/api/economics/components/save','POST',{model_id:saved.model_id,components});
+  economicsSelected.clear();$('economicsEditor').classList.add('hidden');
+  $('economicsStatus').textContent=`Сохранено. Артикулов перенесено в модель: ${saved.moved_variants||0}. Компонентов: ${components.length}.`;
+  await loadEconomicsCatalog();
+ }catch(e){$('economicsSaveStatus').textContent='Ошибка сохранения: '+e.message;}
+ finally{btn.disabled=false;}
+}
 async function loadEconomicsCatalog(){
  const list=$('economicsItems');if(!list)return;
  $('economicsRefresh').disabled=true;list.innerHTML='<div class="small">Загружаю модели из базы…</div>';
- try{
-  const d=await api('/api/economics/catalog');const items=d.items||[];
-  $('economicsCount').textContent=items.length;
-  $('economicsModels').textContent=new Set(items.map(x=>x.model_id)).size;
-  list.innerHTML=items.map(x=>`<div class="econ-item">${x.image_url?`<img src="${esc(x.image_url)}" alt="" loading="lazy">`:'<div style="width:54px;height:54px;border-radius:9px;background:var(--panel2);display:grid;place-items:center">▦</div>'}<div class="econ-meta"><b>${esc(x.offer_id)}</b><small>${esc(x.product_name)}</small><small>${esc(x.model_name)} · ${x.color_name?esc(x.color_name):'цвет не назначен'} · ${x.material_name?esc(x.material_name):'материал не назначен'}</small></div></div>`).join('')||'<div class="small">Каталог пока пуст.</div>';
- }catch(e){list.innerHTML=`<div class="notice error">Ошибка загрузки экономики: ${esc(e.message)}</div>`;}
+ try{const d=await api('/api/economics/catalog');economicsData={items:d.items||[],models:d.models||[],components:d.components||[]};renderEconomicsCatalog();}
+ catch(e){list.innerHTML=`<div class="notice error">Ошибка загрузки экономики: ${esc(e.message)}</div>`;}
  finally{$('economicsRefresh').disabled=false;}
 }
 async function importEconomicsCatalog(){
- const b=$('economicsImport');b.disabled=true;$('economicsStatus').textContent='Импортирую товары из Ozon…';
+ const b=$('economicsImport');b.disabled=true;$('economicsStatus').textContent='Синхронизирую каталог Ozon с экономикой…';
  try{const r=await api('/api/economics/catalog/import','POST',{});$('economicsStatus').textContent=`Импортировано: ${r.imported}. Уже было в базе: ${r.already_present}. Всего в каталоге Ozon: ${r.catalog_count}.`;await loadEconomicsCatalog();}
  catch(e){$('economicsStatus').textContent='Ошибка импорта: '+e.message;}
  finally{b.disabled=false;}
 }
-$('economicsImport').onclick=importEconomicsCatalog;
-$('economicsRefresh').onclick=loadEconomicsCatalog;
+$('economicsImport').onclick=importEconomicsCatalog;$('economicsRefresh').onclick=loadEconomicsCatalog;
+$('economicsMerge').onclick=()=>{
+ const ids=[...economicsSelected];if(ids.length<2)return;
+ const chosen=economicsData.items.filter(x=>ids.includes(String(x.id)));if(!chosen.length)return;
+ const modelId=String(chosen[0].model_id);openEconomicsEditor(ids,modelId);
+ $('economicsEditorHint').textContent=`Будут объединены артикулы: ${chosen.map(x=>x.offer_id).join(', ')}. Все выбранные артикулы станут вариантами одной модели.`;
+};
+$('economicsAddComponent').onclick=addEconomicsComponent;$('economicsSave').onclick=saveEconomicsModel;
+$('economicsCancel').onclick=()=>$('economicsEditor').classList.add('hidden');
+$('economicsSearch').addEventListener('input',renderEconomicsCatalog);
 
 function switchAppTab(name){
  const production=name==='production',shared=name==='shared',economics=name==='economics';
