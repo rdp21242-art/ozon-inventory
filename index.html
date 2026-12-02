@@ -89,7 +89,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 .success{background:linear-gradient(135deg,#65e7bd,#3ecfa9);color:#08251d}
 .danger{background:linear-gradient(135deg,#713342,#512733);color:#ffe0e5;border:1px solid #985063}
 .tag{background:#2c3550;color:#c9d3ff}.tag.good{background:#174737;color:#a6f2d3}.tag.warn{background:#4b3b20;color:#ffdf9a}
-.app-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 14px;padding:5px;border:1px solid var(--line);border-radius:15px;background:#151b29;position:sticky;top:6px;z-index:5;backdrop-filter:blur(12px)}
+.app-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 14px;padding:5px;border:1px solid var(--line);border-radius:15px;background:#151b29;position:sticky;top:6px;z-index:5;backdrop-filter:blur(12px)}
 .app-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:47px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font:700 14px system-ui;cursor:pointer}
 .app-tab span{font-size:18px}.app-tab .app-tab-icon{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-size:17px;background:rgba(139,168,255,.16);box-shadow:inset 0 0 0 1px rgba(139,168,255,.22)}#tabSharedBtn .app-tab-icon{background:rgba(105,217,239,.13);box-shadow:inset 0 0 0 1px rgba(105,217,239,.22)}#tabProductionBtn .app-tab-icon{background:rgba(81,224,176,.13);box-shadow:inset 0 0 0 1px rgba(81,224,176,.22)}.app-tab.active .app-tab-icon{filter:saturate(1.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 3px 10px rgba(0,0,0,.18)}.app-tab.active{background:linear-gradient(135deg,rgba(139,168,255,.22),rgba(182,156,255,.16));border-color:#6577ae;color:#f5f6ff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
 #tabProductionBtn.active{background:linear-gradient(135deg,rgba(81,224,176,.2),rgba(105,217,239,.13));border-color:#438e88}
@@ -103,6 +103,21 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 .shared-stock-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.shared-stock-item:last-child{border:0}.shared-stock-item img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:10px;flex:0 0 62px}.shared-stock-item .shared-info{min-width:0;flex:1}.shared-stock-item .shared-name{font-size:13px;line-height:1.3;margin-top:3px;color:#d7deea}.shared-stock-item .shared-count{font-size:22px;font-weight:850;color:var(--green);white-space:nowrap}.shared-stock-item .shared-count.zero{color:var(--muted)}
 
 .header-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:0 0 auto}.ship-counter{position:relative;display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center;padding:6px 9px;border:1px solid #476b72;border-radius:11px;background:linear-gradient(135deg,rgba(36,67,75,.48),rgba(26,32,48,.94));font-size:10px;line-height:1.35;min-width:126px}.ship-counter b{grid-column:1/3;color:#8debd5;font-size:10px;margin-bottom:2px}.ship-counter span{color:#dce7f3;white-space:nowrap}.ship-refresh{grid-column:2;grid-row:2/4;align-self:center;border:0;border-radius:7px;background:#303e52;color:#dce7f3;font-size:16px;width:25px;height:25px;cursor:pointer}.ship-refresh:disabled{opacity:.45}@media(max-width:600px){.header-side{gap:4px}.ship-counter{min-width:116px;padding:5px 7px;font-size:9px}.ship-counter b{font-size:9px}.ship-counter span{font-size:9px}.ship-refresh{width:22px;height:22px}.top{gap:6px}}
+
+/* Neon Factory: distinct visual identity for each workspace tab */
+.app-tab{border:1px solid #3a4055;background:#171b28;color:#dce4f7;transition:all .18s ease}
+#tabStockBtn .app-tab-icon{background:rgba(38,190,255,.18);box-shadow:inset 0 0 0 1px rgba(38,190,255,.42)}
+#tabSharedBtn .app-tab-icon{background:rgba(151,255,56,.15);box-shadow:inset 0 0 0 1px rgba(151,255,56,.4)}
+#tabProductionBtn .app-tab-icon{background:rgba(202,75,255,.17);box-shadow:inset 0 0 0 1px rgba(202,75,255,.42)}
+#tabEconomicsBtn .app-tab-icon{background:rgba(255,73,170,.17);box-shadow:inset 0 0 0 1px rgba(255,73,170,.42)}
+#tabStockBtn.active{background:linear-gradient(135deg,rgba(0,180,255,.25),rgba(25,60,110,.25));border-color:#21baff;box-shadow:0 0 14px rgba(0,190,255,.14)}
+#tabSharedBtn.active{background:linear-gradient(135deg,rgba(151,255,56,.2),rgba(30,90,65,.2));border-color:#a5ff3f;box-shadow:0 0 14px rgba(151,255,56,.12)}
+#tabProductionBtn.active{background:linear-gradient(135deg,rgba(202,75,255,.22),rgba(90,35,125,.2));border-color:#d65cff;box-shadow:0 0 14px rgba(202,75,255,.14)}
+#tabEconomicsBtn.active{background:linear-gradient(135deg,rgba(255,73,170,.22),rgba(120,45,75,.2));border-color:#ff55b5;box-shadow:0 0 14px rgba(255,73,170,.14)}
+#economicsPanel{border-color:#85416b;background:linear-gradient(145deg,rgba(92,30,69,.28),transparent 68%),var(--panel)}
+#economicsPanel h2{color:#ff83c5}
+.econ-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.econ-item:last-child{border:0}.econ-item img{width:54px;height:54px;object-fit:cover;border-radius:9px;background:#222}.econ-item .econ-meta{flex:1;min-width:0}.econ-item .econ-meta b{display:block;overflow-wrap:anywhere}.econ-item .econ-meta small{display:block;color:var(--muted);font-size:11px}
+
 </style>
 </head>
 <body><div class="wrap">
@@ -113,6 +128,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
  <button type="button" class="app-tab active" id="tabStockBtn"><span class="app-tab-icon">🏷️</span> Пересчёт</button>
  <button type="button" class="app-tab" id="tabSharedBtn"><span class="app-tab-icon">📦</span> Остатки</button>
  <button type="button" class="app-tab" id="tabProductionBtn"><span class="app-tab-icon">🖨️</span> Производство</button>
+ <button type="button" class="app-tab" id="tabEconomicsBtn"><span class="app-tab-icon">📊</span> Экономика</button>
 </nav>
 <div id="stockTab" class="tab-pane">
 <section class="panel"><details id="catalogDetails" open><summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:18px;padding:2px 0 10px"><span>Каталог Ozon</span><span class="tag" id="catalogTag">Не загружен</span></summary><div><p class="small">Получаем товары и актуальные резервы с твоего FBS-склада.</p><button class="btn primary wide" id="loadCatalog">↻ Обновить каталог из Ozon</button><div id="warehouseWrap" class="hidden" style="margin-top:12px"><label class="small">Склад для пересчёта</label><select id="warehouseSelect" style="margin-top:5px"></select></div><div id="catalogInfo" class="small" style="margin-top:9px"></div></div></details></section>
@@ -153,6 +169,16 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 </div>
 <div id="stockBackup">
 <section class="panel"><details class="backup-tools" id="backupTools"><summary>Резервная копия и сброс</summary><div class="backup-body"><div class="row"><button class="btn secondary" id="backup">Скачать копию</button><label class="btn secondary" for="restore">Восстановить копию</label><button class="btn danger" id="reset">Начать новый пересчёт</button><input id="restore" type="file" accept=".json,application/json" hidden></div><p class="small">Прогресс хранится в браузере этого устройства. Для переноса на другое устройство используй резервную копию.</p></div></details></section>
+</div>
+<div id="economicsTab" class="tab-pane hidden">
+<section class="panel" id="economicsPanel">
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Экономика · Каталог моделей</h2><button class="btn secondary compact-btn" id="economicsRefresh">↻ Обновить</button></div>
+ <p class="small">На этом этапе переносим товары Ozon в новую базу. Каждый артикул пока создаётся отдельной моделью. Позже объединим одинаковые изделия разных цветов в общие модели — автоматически без риска ошибочного объединения.</p>
+ <div class="grid" style="grid-template-columns:1fr 1fr"><div class="stat"><b id="economicsCount">—</b><span>артикулов в базе</span></div><div class="stat"><b id="economicsModels">—</b><span>моделей</span></div></div>
+ <button class="btn primary wide" id="economicsImport" style="margin-top:12px">Импортировать каталог Ozon в экономику</button>
+ <div id="economicsStatus" class="small" style="margin:9px 0"></div>
+ <div id="economicsItems" class="list"><div class="small">Нажми импорт, чтобы добавить товары в новую базу.</div></div>
+</section>
 </div>
 </main><div class="foot">API-ключи Ozon не передаются в браузер. Запись остатков выполняется только после ручного подтверждения. Производственный тест не меняет склад.</div></div>
 <canvas id="canvas" class="hidden"></canvas><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -499,23 +525,47 @@ async function loadShippedStats(){
 }
 $('refreshShipped').onclick=loadShippedStats;
 
+async function loadEconomicsCatalog(){
+ const list=$('economicsItems');if(!list)return;
+ $('economicsRefresh').disabled=true;list.innerHTML='<div class="small">Загружаю модели из базы…</div>';
+ try{
+  const d=await api('/api/economics/catalog');const items=d.items||[];
+  $('economicsCount').textContent=items.length;
+  $('economicsModels').textContent=new Set(items.map(x=>x.model_id)).size;
+  list.innerHTML=items.map(x=>`<div class="econ-item">${x.image_url?`<img src="${esc(x.image_url)}" alt="" loading="lazy">`:'<div style="width:54px;height:54px;border-radius:9px;background:var(--panel2);display:grid;place-items:center">▦</div>'}<div class="econ-meta"><b>${esc(x.offer_id)}</b><small>${esc(x.product_name)}</small><small>${esc(x.model_name)} · ${x.color_name?esc(x.color_name):'цвет не назначен'} · ${x.material_name?esc(x.material_name):'материал не назначен'}</small></div></div>`).join('')||'<div class="small">Каталог пока пуст.</div>';
+ }catch(e){list.innerHTML=`<div class="notice error">Ошибка загрузки экономики: ${esc(e.message)}</div>`;}
+ finally{$('economicsRefresh').disabled=false;}
+}
+async function importEconomicsCatalog(){
+ const b=$('economicsImport');b.disabled=true;$('economicsStatus').textContent='Импортирую товары из Ozon…';
+ try{const r=await api('/api/economics/catalog/import','POST',{});$('economicsStatus').textContent=`Импортировано: ${r.imported}. Уже было в базе: ${r.already_present}. Всего в каталоге Ozon: ${r.catalog_count}.`;await loadEconomicsCatalog();}
+ catch(e){$('economicsStatus').textContent='Ошибка импорта: '+e.message;}
+ finally{b.disabled=false;}
+}
+$('economicsImport').onclick=importEconomicsCatalog;
+$('economicsRefresh').onclick=loadEconomicsCatalog;
+
 function switchAppTab(name){
- const production=name==='production',shared=name==='shared';
+ const production=name==='production',shared=name==='shared',economics=name==='economics';
  $('stockTab').classList.toggle('hidden',production||shared);
  $('sharedStocksTab').classList.toggle('hidden',!shared);
  $('productionTab').classList.toggle('hidden',!production);
- $('stockBackup').classList.toggle('hidden',production||shared);
- $('tabStockBtn').classList.toggle('active',!production&&!shared);
+ $('economicsTab').classList.toggle('hidden',!economics);
+ $('stockBackup').classList.toggle('hidden',production||shared||economics);
+ $('tabStockBtn').classList.toggle('active',!production&&!shared&&!economics);
  $('tabSharedBtn').classList.toggle('active',shared);
  $('tabProductionBtn').classList.toggle('active',production);
+ $('tabEconomicsBtn').classList.toggle('active',economics);
  try{localStorage.setItem('ozonInvActiveTab',name);}catch(e){}
  if(production)loadProduction();
  if(shared)loadSharedStocks();
+ if(economics)loadEconomicsCatalog();
 }
 $('tabStockBtn').onclick=()=>switchAppTab('stock');
 $('tabSharedBtn').onclick=()=>switchAppTab('shared');
 $('tabProductionBtn').onclick=()=>switchAppTab('production');
-try{const active=localStorage.getItem('ozonInvActiveTab');if(active==='production'||active==='shared')switchAppTab(active);}catch(e){}
+$('tabEconomicsBtn').onclick=()=>switchAppTab('economics');
+try{const active=localStorage.getItem('ozonInvActiveTab');if(active==='production'||active==='shared'||active==='economics')switchAppTab(active);}catch(e){}
 async function loadSharedStocks(){
  const list=$('sharedStocksList');if(!list)return;
  $('sharedRefresh').disabled=true;list.innerHTML='<div class="small">Загружаю каталог и актуальные резервы…</div>';
