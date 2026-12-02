@@ -91,7 +91,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 .tag{background:#2c3550;color:#c9d3ff}.tag.good{background:#174737;color:#a6f2d3}.tag.warn{background:#4b3b20;color:#ffdf9a}
 .app-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 14px;padding:5px;border:1px solid var(--line);border-radius:15px;background:#151b29;position:sticky;top:6px;z-index:5;backdrop-filter:blur(12px)}
 .app-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:47px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font:700 14px system-ui;cursor:pointer}
-.app-tab span{font-size:18px}.app-tab.active{background:linear-gradient(135deg,rgba(139,168,255,.22),rgba(182,156,255,.16));border-color:#6577ae;color:#f5f6ff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
+.app-tab span{font-size:18px}.app-tab .app-tab-icon{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-size:17px;background:rgba(139,168,255,.16);box-shadow:inset 0 0 0 1px rgba(139,168,255,.22)}#tabSharedBtn .app-tab-icon{background:rgba(105,217,239,.13);box-shadow:inset 0 0 0 1px rgba(105,217,239,.22)}#tabProductionBtn .app-tab-icon{background:rgba(81,224,176,.13);box-shadow:inset 0 0 0 1px rgba(81,224,176,.22)}.app-tab.active .app-tab-icon{filter:saturate(1.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 3px 10px rgba(0,0,0,.18)}.app-tab.active{background:linear-gradient(135deg,rgba(139,168,255,.22),rgba(182,156,255,.16));border-color:#6577ae;color:#f5f6ff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
 #tabProductionBtn.active{background:linear-gradient(135deg,rgba(81,224,176,.2),rgba(105,217,239,.13));border-color:#438e88}
 .tab-pane{min-width:0}
 #productionPanel{border-color:#476b72;background:linear-gradient(145deg,rgba(36,67,75,.38),transparent 65%),var(--panel)}
@@ -101,16 +101,18 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 @media(max-width:420px){.app-tabs{margin:8px 0 10px}.app-tab{min-height:43px;font-size:13px}.qty-entry{grid-template-columns:76px 1fr 1fr;gap:6px}.qty-entry .btn{padding:10px 6px;font-size:13px!important}}
 
 .shared-stock-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.shared-stock-item:last-child{border:0}.shared-stock-item img{width:62px;height:62px;object-fit:contain;background:#fff;border-radius:10px;flex:0 0 62px}.shared-stock-item .shared-info{min-width:0;flex:1}.shared-stock-item .shared-name{font-size:13px;line-height:1.3;margin-top:3px;color:#d7deea}.shared-stock-item .shared-count{font-size:22px;font-weight:850;color:var(--green);white-space:nowrap}.shared-stock-item .shared-count.zero{color:var(--muted)}
+
+.header-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:0 0 auto}.ship-counter{position:relative;display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center;padding:6px 9px;border:1px solid #476b72;border-radius:11px;background:linear-gradient(135deg,rgba(36,67,75,.48),rgba(26,32,48,.94));font-size:10px;line-height:1.35;min-width:126px}.ship-counter b{grid-column:1/3;color:#8debd5;font-size:10px;margin-bottom:2px}.ship-counter span{color:#dce7f3;white-space:nowrap}.ship-refresh{grid-column:2;grid-row:2/4;align-self:center;border:0;border-radius:7px;background:#303e52;color:#dce7f3;font-size:16px;width:25px;height:25px;cursor:pointer}.ship-refresh:disabled{opacity:.45}@media(max-width:600px){.header-side{gap:4px}.ship-counter{min-width:116px;padding:5px 7px;font-size:9px}.ship-counter b{font-size:9px}.ship-counter span{font-size:9px}.ship-refresh{width:22px;height:22px}.top{gap:6px}}
 </style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="brand"><div class="logo">＋</div><div><h1>Мой склад</h1><p>Склад и производство</p></div></div><div class="pill" id="status">Не подключено</div></header>
+<header class="top"><div class="brand"><div class="logo">＋</div><div><h1>Мой склад</h1><p>Склад и производство</p></div></div><div class="header-side"><div class="pill" id="status">Не подключено</div><div class="ship-counter" id="shippedCounter" title="Суммарно по Ozon и Яндекс Маркету"><b>📦 Отгружено</b><span id="shippedWeek">Неделя: —</span><span id="shippedMonth">Месяц: —</span><button type="button" class="ship-refresh" id="refreshShipped" aria-label="Обновить счётчик отгрузок" title="Обновить">↻</button></div></div></header>
 <section class="panel setup-panel" id="setupPanel"><div class="row setup-head"><h2 style="margin:0">Подключение</h2><div class="row"><button class="btn secondary compact-btn hidden" id="testConnectionCompact">Проверить</button><button class="btn secondary compact-btn hidden" id="editConfig">Изменить</button></div></div><div id="configFields"><p class="small">Укажи адрес Cloudflare Worker и пароль приложения. Client-Id и Api-Key Ozon здесь вводить не нужно — они хранятся только в Cloudflare.</p><label class="small">URL Cloudflare Worker</label><input class="field" id="workerUrl" placeholder="https://ozon-inventory-api.ТВОЙ-АККАУНТ.workers.dev" style="margin:5px 0 10px"><label class="small">Пароль приложения (APP_TOKEN)</label><input class="field" id="appToken" type="password" placeholder="Пароль, который задашь в Cloudflare" style="margin:5px 0 10px"><div class="row"><button class="btn primary" id="saveConfig">Сохранить подключение</button><button class="btn secondary" id="testConnection">Проверить</button></div></div><div id="connectionInfo" class="small" style="margin-top:9px">Сначала настрой Worker по инструкции в README.</div></section>
 <main id="app" class="hidden">
 <nav class="app-tabs" aria-label="Разделы приложения">
- <button type="button" class="app-tab active" id="tabStockBtn"><span>▦</span> Пересчёт</button>
- <button type="button" class="app-tab" id="tabSharedBtn"><span>▤</span> Остатки</button>
- <button type="button" class="app-tab" id="tabProductionBtn"><span>▣</span> Производство</button>
+ <button type="button" class="app-tab active" id="tabStockBtn"><span class="app-tab-icon">🏷️</span> Пересчёт</button>
+ <button type="button" class="app-tab" id="tabSharedBtn"><span class="app-tab-icon">📦</span> Остатки</button>
+ <button type="button" class="app-tab" id="tabProductionBtn"><span class="app-tab-icon">🖨️</span> Производство</button>
 </nav>
 <div id="stockTab" class="tab-pane">
 <section class="panel"><details id="catalogDetails" open><summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:18px;padding:2px 0 10px"><span>Каталог Ozon</span><span class="tag" id="catalogTag">Не загружен</span></summary><div><p class="small">Получаем товары и актуальные резервы с твоего FBS-склада.</p><button class="btn primary wide" id="loadCatalog">↻ Обновить каталог из Ozon</button><div id="warehouseWrap" class="hidden" style="margin-top:12px"><label class="small">Склад для пересчёта</label><select id="warehouseSelect" style="margin-top:5px"></select></div><div id="catalogInfo" class="small" style="margin-top:9px"></div></div></details></section>
@@ -142,7 +144,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 </div>
 <div class="row" style="justify-content:space-between;margin-top:13px">
  <b style="font-size:14px">Задания и состояние принтеров</b>
- <button class="btn secondary compact-btn" id="prodRefresh">Обновить</button>
+ <div class="row"><button class="btn secondary compact-btn" id="prodCleanup">Очистить задания</button><button class="btn secondary compact-btn" id="prodRefresh">Обновить</button></div>
 </div>
 <div id="printerStatus" class="small muted" style="margin:8px 0">Статусы ещё не получены.</div>
 <div id="productionList" class="list"><div class="small">Заданий пока нет.</div></div>
@@ -467,6 +469,36 @@ async function createProductionTask(){
 $('prodCreate').onclick=createProductionTask;
 $('prodRefresh').onclick=loadProduction;
 
+async function cleanupProductionTasks(){
+ if(!confirm('Удалить все задания, кроме тех, которые сейчас печатаются или стоят на паузе? Будут удалены ожидающие запуска, ожидающие приёмки, принятые, отменённые и задания с ошибкой.'))return;
+ const button=$('prodCleanup');button.disabled=true;
+ try{
+  const result=await api('/api/production/cleanup','POST',{});
+  await loadProduction();
+  alert(`Удалено заданий: ${Number(result.deleted)||0}. Задания в печати и на паузе сохранены.`);
+ }catch(e){alert('Не удалось очистить задания: '+e.message);}
+ finally{button.disabled=false;}
+}
+$('prodCleanup').onclick=cleanupProductionTasks;
+
+async function loadShippedStats(){
+ const button=$('refreshShipped');
+ if(button)button.disabled=true;
+ $('shippedWeek').textContent='Неделя: …';
+ $('shippedMonth').textContent='Месяц: …';
+ try{
+  const d=await api('/api/shipped-stats');
+  $('shippedWeek').textContent=`Неделя: ${Number(d.week?.total)||0} шт.`;
+  $('shippedMonth').textContent=`Месяц: ${Number(d.month?.total)||0} шт.`;
+  $('shippedCounter').title=`Ozon: неделя ${Number(d.sources?.ozon?.week)||0}, месяц ${Number(d.sources?.ozon?.month)||0}; Яндекс Маркет: неделя ${Number(d.sources?.yandex?.week)||0}, месяц ${Number(d.sources?.yandex?.month)||0}. Обновлено ${new Date(d.updated_at||Date.now()).toLocaleString('ru-RU')}`;
+ }catch(e){
+  $('shippedWeek').textContent='Неделя: —';
+  $('shippedMonth').textContent='Месяц: —';
+  $('shippedCounter').title='Не удалось обновить счётчик: '+e.message;
+ }finally{if(button)button.disabled=false;}
+}
+$('refreshShipped').onclick=loadShippedStats;
+
 function switchAppTab(name){
  const production=name==='production',shared=name==='shared';
  $('stockTab').classList.toggle('hidden',production||shared);
@@ -506,11 +538,11 @@ if(products.length)fillProductionProducts();
 if(workerUrl&&appToken){
   // Restore the connection automatically on page open; this does not touch camera/OCR.
   api('/api/health').then(d=>{
-    if(d.ok){setStatus('Worker подключён');$('connectionInfo').textContent='Связь восстановлена автоматически.';$('app').classList.remove('hidden');collapseConfig();loadProduction();}
+    if(d.ok){setStatus('Worker подключён');$('connectionInfo').textContent='Связь восстановлена автоматически.';$('app').classList.remove('hidden');collapseConfig();loadProduction();loadShippedStats();}
     else setStatus('Нет связи');
   }).catch(()=>{setStatus('Нет связи');$('connectionInfo').textContent='Настройки сохранены. Worker сейчас недоступен — нажми «Проверить» для повтора.';});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&workerUrl&&appToken){api('/api/health').then(d=>{if(d.ok){setStatus('Worker подключён');}}).catch(()=>setStatus('Нет связи'));}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&workerUrl&&appToken){api('/api/health').then(d=>{if(d.ok){setStatus('Worker подключён');loadShippedStats();}}).catch(()=>setStatus('Нет связи'));}});
 window.addEventListener('beforeunload',()=>{if(stream)stopCamera();});
 })();
 </script></body></html>
