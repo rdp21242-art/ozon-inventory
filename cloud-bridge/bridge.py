@@ -1,8 +1,7 @@
-# Updated production status logic
 """Anycubic Cloud -> Cloudflare Worker production event bridge.
 
 Read-only integration: it never sends commands to a printer.
-Polling is deliberately conservative (default 60 seconds).
+Polling is deliberately conservative (default 10 minutes).
 """
 from __future__ import annotations
 
@@ -140,7 +139,7 @@ async def main() -> None:
     token = required("ANYCUBIC_TOKEN")
     worker_url = required("WORKER_URL")
     bridge_token = required("PRINTER_BRIDGE_TOKEN")
-    poll_seconds = max(45, min(300, int(os.getenv("POLL_SECONDS", "60"))))
+    poll_seconds = max(60, min(1200, int(os.getenv("POLL_SECONDS", "600"))))
 
     timeout = aiohttp.ClientTimeout(total=35, connect=15, sock_read=25)
     async with aiohttp.ClientSession(timeout=timeout) as session:
