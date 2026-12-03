@@ -138,29 +138,6 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 #materialsPanel{border-color:#168f89;background:linear-gradient(145deg,rgba(0,245,218,.1),transparent 68%),var(--panel)}#materialsPanel h2,#materialsPanel h3{color:#61f5e1}.materials-section{padding:12px 0;border-top:1px solid rgba(0,245,218,.2);margin-top:12px}.materials-section h3{font-size:14px;margin:0 0 9px}.materials-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.materials-action{background:linear-gradient(135deg,#00d9c2,#00a9c5);color:#062322;border:1px solid #65fff0}.materials-spool{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.materials-spool .spool-info{flex:1;min-width:0}.materials-spool b{display:block}.materials-spool small{display:block;color:var(--muted)}
 @media(max-width:600px){.app-tabs{gap:4px;padding:4px}.app-tab{font-size:10px;min-height:54px}.app-tab .app-tab-icon{width:26px;height:26px;font-size:15px}.materials-form-grid{grid-template-columns:1fr}.materials-section .row>*{min-width:0}}
 
-
-/* FORMFORGE FACTORY — high-saturation neon pass */
-:root{--bg:#090d18;--panel:#151d32;--panel2:#202d49;--line:#405a86;--text:#f7f8ff;--muted:#b8c8e8;--blue:#36cfff;--green:#62ffbd;--red:#ff668d;--amber:#ffe36b;--violet:#c77bff;--cyan:#42e8ff}
-body{background:radial-gradient(ellipse at 8% 0%,rgba(0,190,255,.25),transparent 34%),radial-gradient(ellipse at 92% 8%,rgba(255,45,170,.20),transparent 34%),radial-gradient(ellipse at 50% 100%,rgba(130,55,255,.16),transparent 48%),#090d18}
-.panel{background:linear-gradient(145deg,rgba(26,38,66,.98),rgba(15,22,40,.98));border-color:#3e5b8c;box-shadow:0 10px 32px rgba(0,0,0,.32),0 0 18px rgba(25,160,255,.08)}
-.app-tabs{background:rgba(10,16,30,.94);border-color:#3e5b8c;box-shadow:0 8px 26px rgba(0,0,0,.35)}
-.app-tab{color:#d8e7ff;text-shadow:0 0 8px rgba(70,180,255,.18)}
-#tabStockBtn:not(.active) .app-tab-icon{background:rgba(0,190,255,.25);box-shadow:inset 0 0 0 1px #24caff,0 0 12px rgba(0,190,255,.18)}
-#tabSharedBtn:not(.active) .app-tab-icon{background:rgba(151,255,56,.22);box-shadow:inset 0 0 0 1px #a5ff3f,0 0 12px rgba(151,255,56,.16)}
-#tabProductionBtn:not(.active) .app-tab-icon{background:rgba(202,75,255,.24);box-shadow:inset 0 0 0 1px #d65cff,0 0 12px rgba(202,75,255,.18)}
-#tabEconomicsBtn:not(.active) .app-tab-icon{background:rgba(255,73,170,.24);box-shadow:inset 0 0 0 1px #ff55b5,0 0 12px rgba(255,73,170,.18)}
-#tabStockBtn.active{background:linear-gradient(125deg,rgba(0,190,255,.42),rgba(0,90,180,.32));box-shadow:0 0 22px rgba(0,190,255,.28)}
-#tabSharedBtn.active{background:linear-gradient(125deg,rgba(151,255,56,.34),rgba(20,120,70,.28));box-shadow:0 0 22px rgba(151,255,56,.22)}
-#tabProductionBtn.active{background:linear-gradient(125deg,rgba(202,75,255,.38),rgba(100,30,160,.28));box-shadow:0 0 22px rgba(202,75,255,.25)}
-#tabEconomicsBtn.active{background:linear-gradient(125deg,rgba(255,73,170,.38),rgba(150,25,90,.28));box-shadow:0 0 22px rgba(255,73,170,.24)}
-.btn.primary{background:linear-gradient(120deg,#27caff,#7886ff);box-shadow:0 4px 16px rgba(39,202,255,.2)}
-.btn.success{background:linear-gradient(120deg,#55ffc1,#a4ff4f);box-shadow:0 4px 16px rgba(85,255,193,.2)}
-.btn.secondary{background:linear-gradient(120deg,#273e68,#344e7c);border-color:#5277b4;color:#f2f6ff}
-.production-task,.econ-model-card{background:linear-gradient(145deg,#1b2946,#111a2e);border-color:#49699d;box-shadow:inset 0 0 0 1px rgba(90,160,255,.05)}
-.prod-search-results{position:absolute;z-index:20;left:0;right:0;top:100%;max-height:260px;overflow:auto;background:#101a30;border:1px solid #35caff;border-radius:11px;box-shadow:0 10px 28px rgba(0,0,0,.55);padding:5px}
-.prod-search-option{display:flex;width:100%;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#f4f7ff;text-align:left;cursor:pointer}
-.prod-search-option:hover,.prod-search-option:focus{background:rgba(0,190,255,.18);outline:1px solid #35caff}
-.prod-search-option small,.prod-search-empty{color:#a9c1e8;font-size:11px}.prod-search-empty{padding:10px}
 </style>
 </head>
 <body><div class="wrap">
@@ -232,7 +209,7 @@ body{background:radial-gradient(ellipse at 8% 0%,rgba(0,190,255,.25),transparent
   <div class="small" id="economicsEditorHint" style="margin:6px 0 10px"></div>
   <label class="small" for="economicsModelName">Название модели</label><input class="field" id="economicsModelName" placeholder="Например, держатель геймпада" style="margin:5px 0 9px">
   <div class="grid" style="grid-template-columns:1fr 1fr 1fr"><div><label class="small" for="economicsWeight">Вес по умолчанию, г</label><input class="field" id="economicsWeight" type="number" min="0" step="0.1" placeholder="Например, 85"></div><div><label class="small" for="economicsHours">Часы</label><input class="field" id="economicsHours" type="number" min="0" step="1" placeholder="1"></div><div><label class="small" for="economicsMinutes">Минуты</label><input class="field" id="economicsMinutes" type="number" min="0" max="59" step="1" placeholder="25"></div></div>
-  <div class="econ-components-head"><div><b>Компоненты изделия</b><div class="small">Для многоцветного набора добавь отдельную строку на каждый цвет/деталь.</div></div><button class="btn secondary compact-btn" id="economicsAddComponent">＋ Компонент</button></div>
+  <div class="econ-components-head"><div><b>Нормативы по артикулам</b><div class="small">Выбери артикул и задай для него цвет катушки и расход. Для разных цветов заполняется отдельно.</div></div><button class="btn secondary compact-btn" id="economicsAddComponent">＋ Компонент</button></div><label class="small" for="economicsVariantSelect">Настраиваемый артикул</label><select class="field" id="economicsVariantSelect" style="margin:5px 0 8px"></select>
   <div id="economicsComponentsEditor"></div>
   <button class="btn success wide" id="economicsSave" style="margin-top:12px">Сохранить модель и компоненты</button><div class="small" id="economicsSaveStatus" style="margin-top:8px"></div>
  </div>
@@ -478,26 +455,21 @@ function renderProduction(data){
  if(!prints.length){list.innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';return;}
  list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
  const products=data.products||[];
-
+ const productOptions=products.map(x=>`<option value="${escProd(x.offer_id)} — ${escProd(x.product_name||x.offer_id)}"></option>`).join('');
+ const dl=document.createElement('datalist');dl.id='production-product-options';dl.innerHTML=productOptions;list.appendChild(dl);
  list.querySelectorAll('[data-print]').forEach(card=>{
   const rows=card.querySelector('[data-items]');
   const add=()=>{
    const row=document.createElement('div');row.className='prod-item-row';
    row.style.cssText='display:grid;grid-template-columns:minmax(180px,1fr) minmax(100px,130px) minmax(100px,130px) 32px;gap:8px;margin-top:10px;align-items:end';
-   row.innerHTML=`<div class="prod-picker"><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Модель / артикул</label><input class="field prod-offer" placeholder="Поиск по названию или артикулу…" autocomplete="off"><div class="prod-search-results hidden"></div></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#16834a">Годные, шт.</label><input class="field prod-good" type="number" min="0" step="1" value="1" aria-label="Годные изделия"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#ff5b83">Брак, шт.</label><input class="field prod-scrap" type="number" min="0" step="1" value="0" aria-label="Бракованные изделия"></div><button type="button" class="btn danger prod-remove" aria-label="Удалить строку">×</button>`;
-   const search=row.querySelector('.prod-offer'),results=row.querySelector('.prod-search-results');
-   const choose=x=>{search.value=`${x.offer_id} — ${x.product_name||x.offer_id}`;search.dataset.offerId=String(x.offer_id);results.classList.add('hidden');};
-   search.addEventListener('input',()=>{delete search.dataset.offerId;const q=search.value.trim().toLocaleLowerCase('ru');if(!q){results.classList.add('hidden');results.innerHTML='';return;}const matches=products.filter(x=>String(x.offer_id||'').toLocaleLowerCase('ru').includes(q)||String(x.product_name||'').toLocaleLowerCase('ru').includes(q)).slice(0,12);results.innerHTML=matches.length?matches.map((x,i)=>`<button type="button" class="prod-search-option" data-index="${i}"><b>${escProd(x.product_name||x.offer_id)}</b><small>${escProd(x.offer_id)}</small></button>`).join(''):'<div class="prod-search-empty">Ничего не найдено</div>';results.classList.remove('hidden');results.querySelectorAll('[data-index]').forEach((b,i)=>b.onclick=()=>choose(matches[i]));});
-   search.addEventListener('focus',()=>{if(search.value.trim()&&!search.dataset.offerId)search.dispatchEvent(new Event('input'));});
-   search.addEventListener('keydown',e=>{if(e.key==='Escape')results.classList.add('hidden');});
+   row.innerHTML=`<div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Модель / артикул</label><input class="field prod-offer" list="production-product-options" placeholder="Начни вводить название или артикул" autocomplete="off"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#16834a">Годные, шт.</label><input class="field prod-good" type="number" min="0" step="1" value="1" aria-label="Годные изделия"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#c0392b">Брак, шт.</label><input class="field prod-scrap" type="number" min="0" step="1" value="0" aria-label="Бракованные изделия"></div><button type="button" class="btn danger prod-remove" aria-label="Удалить строку">×</button>`;
    row.querySelector('.prod-remove').onclick=()=>row.remove();rows.appendChild(row);
   };
   card.querySelector('.prod-add-item').onclick=add;add();
   card.querySelector('.prod-accept-print').onclick=async()=>{
    const items=[...rows.querySelectorAll('.prod-item-row')].map(r=>{
-    const field=r.querySelector('.prod-offer');
-    const typed=field.value.trim();
-    const match=products.find(x=>String(x.offer_id)===String(field.dataset.offerId||'') || typed===`${x.offer_id} — ${x.product_name||x.offer_id}` || typed===String(x.offer_id));
+    const typed=r.querySelector('.prod-offer').value.trim();
+    const match=products.find(x=>typed===`${x.offer_id} — ${x.product_name||x.offer_id}` || typed===String(x.offer_id) || (x.product_name&&typed.toLocaleLowerCase()===String(x.product_name).toLocaleLowerCase()));
     return {offer_id:match?String(match.offer_id):'',good_qty:Number(r.querySelector('.prod-good').value),scrap_qty:Number(r.querySelector('.prod-scrap').value)};
    });
    if(!items.length||items.some(x=>!x.offer_id||!Number.isInteger(x.good_qty)||x.good_qty<0||!Number.isInteger(x.scrap_qty)||x.scrap_qty<0||x.good_qty+x.scrap_qty<1)){alert('Выбери модель из подсказок (можно искать по названию или артикулу) и проверь поля «Годные, шт.» и «Брак, шт.».');return;}
@@ -554,7 +526,7 @@ $('addMaterialColor').onclick=async()=>{try{const material_id=$('colorMaterialSe
 $('receiveSpool').onclick=async()=>{try{const color_id=$('spoolColorSelect').value,weight_g=Number($('spoolWeight').value),price=Number($('spoolPrice').value);if(!color_id||weight_g<=0||price<0)throw Error('Укажи цвет, вес и цену катушки.');await materialPost('/api/materials/spools/receive',{color_id,weight_g,price,supplier:$('spoolSupplier').value,batch:$('spoolBatch').value});$('spoolWeight').value='';$('spoolPrice').value='';$('spoolSupplier').value='';$('spoolBatch').value='';}catch(e){$('materialsStatus').textContent=e.message;}};
 $('saveMaterialMovement').onclick=async()=>{try{const spool_id=$('movementSpoolSelect').value,grams=Number($('movementWeight').value),type=$('movementType').value;if(!spool_id||grams<=0)throw Error('Выбери катушку и укажи граммы.');await materialPost('/api/materials/movement',{spool_id,grams,type,note:$('movementNote').value});$('movementWeight').value='';$('movementNote').value='';}catch(e){$('materialsStatus').textContent=e.message;}};
 let economicsData={items:[],models:[],components:[]};
-let economicsSelected=new Set(),economicsEditingModelId=null,economicsEditingVariantIds=[];
+let economicsSelected=new Set(),economicsEditingModelId=null,economicsEditingVariantIds=[],economicsVariantComponents={};
 function economicsCountSelection(){
  $('economicsSelectedCount').textContent=`Выбрано артикулов: ${economicsSelected.size}`;
  $('economicsMerge').disabled=economicsSelected.size<2;
@@ -599,9 +571,13 @@ async function openEconomicsEditor(variantIds,modelId){
  $('economicsModelName').value=model.name||selectedItems[0]?.model_name||selectedItems[0]?.product_name||'';
  $('economicsWeight').value=model.default_weight_g??'';const mins=Number(model.default_print_minutes)||0;$('economicsHours').value=mins?Math.floor(mins/60):'';$('economicsMinutes').value=mins?mins%60:'';
  $('economicsEditorHint').textContent=`Артикулы модели: ${selectedItems.map(x=>x.offer_id).join(', ')||'не выбраны'}.`;
- renderEconomicsComponents(existingComponents);$('economicsSaveStatus').textContent='';
+ economicsVariantComponents={};
+ const sel=$('economicsVariantSelect');sel.innerHTML=selectedItems.map(v=>`<option value="${esc(v.id)}">${esc(v.offer_id)} — ${esc(v.product_name||'')}</option>`).join('');
+ selectedItems.forEach(v=>{let own=existingComponents.filter(c=>String(c.variant_id||'')===String(v.id));if(!own.length)own=existingComponents.filter(c=>!c.variant_id&&String(c.material_color_id||'')===String(v.material_color_id||''));economicsVariantComponents[String(v.id)]=own.map(c=>({...c}));});
+ renderEconomicsComponents(economicsVariantComponents[String(sel.value)]||[]);$('economicsSaveStatus').textContent='';
  $('economicsEditor').classList.remove('hidden');$('economicsEditor').scrollIntoView({behavior:'smooth',block:'start'});
 }
+function readEconomicsComponentRows(){return [...$('economicsComponentsEditor').querySelectorAll('[data-component]')].map(el=>({component_name:el.querySelector('.component-name').value.trim(),color_name:el.querySelector('.component-color').value.trim(),weight_g:Number(el.querySelector('.component-weight').value||0),quantity:Number(el.querySelector('.component-qty').value||1),notes:el.querySelector('.component-note').value.trim(),material_color_id:el.querySelector('.component-material-color')?.value||null}));}
 function addEconomicsComponent(){
  const rows=[...$('economicsComponentsEditor').querySelectorAll('[data-component]')].map(el=>({
   component_name:el.querySelector('.component-name').value,color_name:el.querySelector('.component-color').value,
@@ -611,31 +587,21 @@ function addEconomicsComponent(){
  rows.push({component_name:'',color_name:'',weight_g:'',quantity:1,notes:'',material_color_id:''});renderEconomicsComponents(rows);
 }
 async function saveEconomicsModel(){
- const name=$('economicsModelName').value.trim();if(!name){alert('Укажи название модели.');return;}
- const componentRows=[...$('economicsComponentsEditor').querySelectorAll('[data-component]')];
- const components=componentRows.map(el=>({
-  component_name:el.querySelector('.component-name').value.trim(),color_name:el.querySelector('.component-color').value.trim(),
-  weight_g:Number(el.querySelector('.component-weight').value||0),quantity:Number(el.querySelector('.component-qty').value||1),
-  notes:el.querySelector('.component-note').value.trim(),material_color_id:el.querySelector('.component-material-color')?.value||null
- }));
- for(let i=0;i<components.length;i++){
-  if(!components[i].component_name){alert(`Укажи название компонента №${i+1}.`);return;}
-  if(!Number.isFinite(components[i].weight_g)||components[i].weight_g<0||!Number.isInteger(components[i].quantity)||components[i].quantity<1){alert(`Проверь вес и количество компонента №${i+1}.`);return;}
- }
- const btn=$('economicsSave');btn.disabled=true;$('economicsSaveStatus').textContent='Сохраняю модель…';
+ const name=$('economicsModelName').value.trim();if(!name){alert('Укажи название общей модели.');return;}
+ economicsVariantComponents[String($('economicsVariantSelect').value)]=readEconomicsComponentRows();
+ const btn=$('economicsSave');btn.disabled=true;$('economicsSaveStatus').textContent='Сохраняю модель и нормы по артикулам…';
  try{
-  const saved=await api('/api/economics/models/save','POST',{
-   model_id:economicsEditingModelId||undefined,variant_ids:economicsEditingVariantIds,name,
-   default_weight_g:$('economicsWeight').value===''?null:Number($('economicsWeight').value),
-   default_print_minutes:($('economicsHours').value===''&&$('economicsMinutes').value==='')?null:(Number($('economicsHours').value||0)*60+Number($('economicsMinutes').value||0))
-  });
-  await api('/api/economics/components/save','POST',{model_id:saved.model_id,components});
-  economicsSelected.clear();$('economicsEditor').classList.add('hidden');
-  $('economicsStatus').textContent=`Сохранено. Артикулов перенесено в модель: ${saved.moved_variants||0}. Компонентов: ${components.length}.`;
-  await loadEconomicsCatalog();
+  const saved=await api('/api/economics/models/save','POST',{model_id:economicsEditingModelId||undefined,variant_ids:economicsEditingVariantIds,name,default_weight_g:$('economicsWeight').value===''?null:Number($('economicsWeight').value),default_print_minutes:($('economicsHours').value===''&&$('economicsMinutes').value==='')?null:(Number($('economicsHours').value||0)*60+Number($('economicsMinutes').value||0))});
+  for(let i=0;i<economicsEditingVariantIds.length;i++){
+   const variantId=String(economicsEditingVariantIds[i]);const components=economicsVariantComponents[variantId]||[];
+   for(let j=0;j<components.length;j++){const c=components[j];if(!c.component_name||!c.material_color_id||!(c.weight_g>0)){throw Error(`Артикул ${economicsData.items.find(x=>String(x.id)===variantId)?.offer_id||variantId}: укажи название, материал/цвет катушки и вес каждого компонента.`);}}
+   await api('/api/economics/components/save','POST',{model_id:saved.model_id,variant_id:variantId,components,clear_legacy:i===economicsEditingVariantIds.length-1});
+  }
+  economicsSelected.clear();$('economicsEditor').classList.add('hidden');$('economicsStatus').textContent=`Сохранено. Артикулов в модели: ${saved.moved_variants||0}. Нормативы пластика назначены отдельно каждому артикулу.`;await loadEconomicsCatalog();
  }catch(e){$('economicsSaveStatus').textContent='Ошибка сохранения: '+e.message;}
  finally{btn.disabled=false;}
 }
+
 async function loadEconomicsCatalog(){
  const list=$('economicsItems');if(!list)return;
  $('economicsRefresh').disabled=true;list.innerHTML='<div class="small">Загружаю модели из базы…</div>';
@@ -656,7 +622,8 @@ $('economicsMerge').onclick=()=>{
  const modelId=String(chosen[0].model_id);openEconomicsEditor(ids,modelId);
  $('economicsEditorHint').textContent=`Будут объединены артикулы: ${chosen.map(x=>x.offer_id).join(', ')}. Все выбранные артикулы станут вариантами одной модели.`;
 };
-$('economicsAddComponent').onclick=addEconomicsComponent;$('economicsSave').onclick=saveEconomicsModel;
+$('economicsAddComponent').onclick=addEconomicsComponent;
+$('economicsVariantSelect').onchange=()=>{const select=$('economicsVariantSelect');if(!select.value)return;economicsVariantComponents[String(select.value)]=readEconomicsComponentRows();renderEconomicsComponents(economicsVariantComponents[String(select.value)]||[]);};$('economicsSave').onclick=saveEconomicsModel;
 $('economicsCancel').onclick=()=>$('economicsEditor').classList.add('hidden');
 $('economicsSearch').addEventListener('input',renderEconomicsCatalog);
 
