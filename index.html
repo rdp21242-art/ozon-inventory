@@ -170,22 +170,13 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 <div id="productionTab" class="tab-pane hidden">
 <section class="panel" id="productionPanel">
 <h2>Производство · Anycubic</h2>
-<p class="small">Создай задание до запуска печати. После завершения проверь изделия и укажи годные/брак. На тестовом этапе склад и маркетплейсы не меняются.</p>
-<div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
- <div class="prod-picker"><label class="small" for="prodSearch">Товар (поиск по названию или артикулу)</label><input id="prodSearch" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Например, хогвард или 21242-6"><div id="prodSearchResults" class="search-results hidden"></div><select id="prodProduct" class="field hidden"><option value="">Сначала загрузи каталог Ozon</option></select></div>
- <div><label class="small" for="prodPrinter">Принтер</label><select id="prodPrinter" class="field"><option value="kobra3">Anycubic Kobra 3</option><option value="kobra3v2">Anycubic Kobra 3 V2</option></select></div>
-</div>
-<div class="row" style="margin-top:9px">
- <input id="prodQty" class="field" type="number" inputmode="numeric" min="1" max="999" step="1" value="1" aria-label="Количество изделий на платформе" style="max-width:115px">
- <button class="btn primary wide" id="prodCreate">＋ Создать задание</button>
-</div>
+<p class="small">Запускай печать напрямую из Anycubic Cloud. После успешного завершения на 100% задание появится здесь автоматически. Выбери фактически напечатанные модели, годное количество и брак — пластик спишется с катушек FIFO после оприходования.</p>
 <div class="row" style="justify-content:space-between;margin-top:13px">
- <b style="font-size:14px">Задания и состояние принтеров</b>
- <div class="row"><button class="btn secondary compact-btn" id="prodCleanup">Очистить задания</button><button class="btn secondary compact-btn" id="prodRefresh">Обновить</button></div>
+ <b style="font-size:14px">Принтеры и ожидающие оприходования</b>
+ <button class="btn secondary compact-btn" id="prodRefresh">↻ Обновить</button>
 </div>
 <div id="printerStatus" class="small muted" style="margin:8px 0">Статусы ещё не получены.</div>
-<div id="productionList" class="list"><div class="small">Заданий пока нет.</div></div>
-<div class="notice" style="margin-top:10px">Важно: автоматическое сопоставление печати работает только когда для выбранного принтера есть ровно одно ожидающее задание. Если заданий несколько или связь неоднозначна, автоматическое подтверждение не выполняется.</div>
+<div id="productionList" class="list"><div class="small">Ожидающие печати не найдены.</div></div>
 </section>
 </div>
 <div id="stockBackup">
@@ -217,7 +208,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
   <div class="row" style="justify-content:space-between"><h3 style="margin:0;color:#ff83c5">Настройка модели</h3><button class="btn secondary compact-btn" id="economicsCancel">Закрыть</button></div>
   <div class="small" id="economicsEditorHint" style="margin:6px 0 10px"></div>
   <label class="small" for="economicsModelName">Название модели</label><input class="field" id="economicsModelName" placeholder="Например, держатель геймпада" style="margin:5px 0 9px">
-  <div class="grid" style="grid-template-columns:1fr 1fr"><div><label class="small" for="economicsWeight">Вес по умолчанию, г</label><input class="field" id="economicsWeight" type="number" min="0" step="0.1" placeholder="Например, 85"></div><div><label class="small" for="economicsMinutes">Время печати, мин</label><input class="field" id="economicsMinutes" type="number" min="0" step="1" placeholder="Например, 140"></div></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr 1fr"><div><label class="small" for="economicsWeight">Вес по умолчанию, г</label><input class="field" id="economicsWeight" type="number" min="0" step="0.1" placeholder="Например, 85"></div><div><label class="small" for="economicsHours">Часы</label><input class="field" id="economicsHours" type="number" min="0" step="1" placeholder="1"></div><div><label class="small" for="economicsMinutes">Минуты</label><input class="field" id="economicsMinutes" type="number" min="0" max="59" step="1" placeholder="25"></div></div>
   <div class="econ-components-head"><div><b>Компоненты изделия</b><div class="small">Для многоцветного набора добавь отдельную строку на каждый цвет/деталь.</div></div><button class="btn secondary compact-btn" id="economicsAddComponent">＋ Компонент</button></div>
   <div id="economicsComponentsEditor"></div>
   <button class="btn success wide" id="economicsSave" style="margin-top:12px">Сохранить модель и компоненты</button><div class="small" id="economicsSaveStatus" style="margin-top:8px"></div>
@@ -453,103 +444,32 @@ async function send(){
  finally{$('sendBtn').disabled=false;}
 }
 
-// Production tracking v2. The scanner/OCR functions above are intentionally unchanged.
+// Production: automatically detected Anycubic Cloud jobs; no pre-created queue.
 const PRINTER_NAMES={kobra3:'Anycubic Kobra 3',kobra3v2:'Anycubic Kobra 3 V2'};
 function escProd(v){return esc(String(v??''));}
-function fillProductionProducts(){
- const sel=$('prodProduct');if(!sel)return;
- const old=sel.value;
- const sorted=[...products].sort((a,b)=>String(a.offer_id||'').localeCompare(String(b.offer_id||''),'ru',{numeric:true,sensitivity:'base'}));
- sel.innerHTML='<option value="">Выбери товар…</option>'+sorted.map(p=>`<option value="${escProd(p.offer_id)}">${escProd(p.offer_id)} — ${escProd(p.name)}</option>`).join('');
- if(old&&products.some(p=>p.offer_id===old)){sel.value=old;const p=findProduct(old);$('prodSearch').value=p?`${p.offer_id} — ${p.name}`:'';}
- else{$('prodSearch').value='';sel.value='';}
- $('prodSearchResults').classList.add('hidden');
-}
-function renderProductionProductSearch(raw){
- const q=String(raw||'').trim(),box=$('prodSearchResults'),sel=$('prodProduct');
- sel.value='';
- if(!q||!products.length){box.innerHTML='';box.classList.add('hidden');return;}
- const key=norm(q);
- const hits=products.filter(p=>norm(p.offer_id).includes(key)||norm(p.name).includes(key)).sort((a,b)=>{
-  const aa=norm(a.offer_id),bb=norm(b.offer_id),an=norm(a.name),bn=norm(b.name);
-  const as=aa.startsWith(key)?0:an.includes(key)?1:2,bs=bb.startsWith(key)?0:bn.includes(key)?1:2;
-  return as-bs||aa.localeCompare(bb,'ru',{numeric:true,sensitivity:'base'});
- }).slice(0,12);
- box.innerHTML=hits.length?hits.map(p=>`<div class="item" data-prod-id="${escProd(p.offer_id)}"><div><b>${escProd(p.offer_id)}</b><small>${escProd(p.name)}</small></div><span class="tag">Выбрать</span></div>`).join(''):'<div class="small" style="padding:10px 0">Совпадений нет</div>';
- box.classList.remove('hidden');
- box.querySelectorAll('[data-prod-id]').forEach(el=>el.addEventListener('click',()=>{const id=el.dataset.prodId,p=findProduct(id);if(!p)return;sel.value=id;$('prodSearch').value=`${p.offer_id} — ${p.name}`;box.innerHTML='';box.classList.add('hidden');}));
-}
-function prodStatusLabel(s){
- return ({queued:'Ожидает запуска',printing:'Печатается',paused:'Пауза',waiting_acceptance:'Ожидает приёмки',accepted:'Принято',failed:'Печать с ошибкой',cancelled:'Отменено',needs_link:'Нужно сопоставить вручную'})[s]||s||'Неизвестно';
-}
+function prodStatusLabel(s){return ({printing:'Печатается',paused:'Пауза',waiting_acceptance:'Ожидает оприходования',accepted:'Оприходовано'})[s]||s||'Неизвестно';}
 function renderProduction(data){
  const states=data.printers||{};
- $('printerStatus').innerHTML=Object.keys(PRINTER_NAMES).map(id=>{
-  const x=states[id]||{};
-  return `<div class="item"><div><b>${PRINTER_NAMES[id]}</b><small>${escProd(x.state||'Нет данных')} · ${Number(x.progress||0)}%</small>${x.file_name?`<small>Файл: ${escProd(x.file_name)}</small>`:''}</div><span class="tag ${x.state==='printing'?'good':''}">${x.updated_at?new Date(x.updated_at).toLocaleTimeString():'—'}</span></div>`;
- }).join('');
- const list=$('productionList'),tasks=data.tasks||[];
- if(!tasks.length){list.innerHTML='<div class="small">Заданий пока нет.</div>';return;}
- list.innerHTML=tasks.map(t=>{
-  const good=t.good_qty==null?'':t.good_qty;
-  const accept=t.status==='waiting_acceptance';
-  return `<div class="production-task" data-task="${escProd(t.id)}">
-   <div class="task-head"><div><b>${escProd(t.offer_id)}</b> · ${escProd(t.product_name||'')}<div class="task-meta">${escProd(PRINTER_NAMES[t.printer_id]||t.printer_id)} · план ${t.quantity} шт. · ${new Date(t.created_at).toLocaleString()}</div></div><span class="tag ${accept?'warn':t.status==='printing'?'good':''}">${prodStatusLabel(t.status)}</span></div>
-   ${t.file_name?`<div class="task-meta">Файл печати: ${escProd(t.file_name)}</div>`:''}
-   ${accept?`<div class="row task-actions"><label class="small">Годные <input class="field prod-good" type="number" min="0" max="${t.quantity}" value="${good===''?t.quantity:good}"></label><button class="btn success prod-accept">Принять результат</button></div><div class="task-meta">Брак будет рассчитан автоматически. Принятие здесь не меняет остатки.</div>`:''}
-   ${['queued','printing','paused'].includes(t.status)?`<div class="task-actions"><button class="btn secondary prod-cancel">Отменить задание</button></div>`:''}
-   ${t.status==='accepted'?`<div class="task-meta">Годные: ${t.good_qty} · брак: ${t.scrap_qty}. В тестовой версии остатки не изменялись.</div>`:''}
-  </div>`;
- }).join('');
- list.querySelectorAll('[data-task]').forEach(el=>{
-  const id=el.dataset.task;
-  el.querySelector('.prod-accept')?.addEventListener('click',async()=>{
-   const good=Number(el.querySelector('.prod-good').value);
-   if(!Number.isInteger(good)||good<0) {alert('Укажи целое количество годных изделий.');return;}
-   try{await api('/api/production/accept','POST',{task_id:id,good_qty:good});await loadProduction();}
-   catch(e){alert('Не удалось принять результат: '+e.message);}
-  });
-  el.querySelector('.prod-cancel')?.addEventListener('click',async()=>{
-   if(!confirm('Отменить это производственное задание?'))return;
-   try{await api('/api/production/cancel','POST',{task_id:id});await loadProduction();}
-   catch(e){alert('Не удалось отменить задание: '+e.message);}
-  });
+ $('printerStatus').innerHTML=Object.keys(PRINTER_NAMES).map(id=>{const x=states[id]||{};return `<div class="item"><div><b>${PRINTER_NAMES[id]}</b><small>${escProd(x.state||'Нет данных')} · ${Number(x.progress||0)}%</small>${x.file_name?`<small>Файл: ${escProd(x.file_name)}</small>`:''}</div><span class="tag ${x.state==='printing'?'good':''}">${x.updated_at?new Date(x.updated_at).toLocaleTimeString():'—'}</span></div>`;}).join('');
+ const list=$('productionList'),prints=data.prints||[];
+ if(!prints.length){list.innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';return;}
+ list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
+ const productOptions=(data.products||[]).map(x=>`<option value="${escProd(x.offer_id)}">${escProd(x.offer_id)} — ${escProd(x.product_name||x.offer_id)}</option>`).join('');
+ list.querySelectorAll('[data-print]').forEach(card=>{
+  const rows=card.querySelector('[data-items]');
+  const add=()=>{const row=document.createElement('div');row.className='prod-item-row';row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 75px 75px 32px;gap:6px;margin-top:8px;align-items:center';row.innerHTML=`<select class="field prod-offer"><option value="">Выбери модель / артикул</option>${productOptions}</select><input class="field prod-good" type="number" min="0" step="1" value="1" aria-label="Годные"><input class="field prod-scrap" type="number" min="0" step="1" value="0" aria-label="Брак"><button type="button" class="btn danger prod-remove" aria-label="Удалить">×</button>`;row.querySelector('.prod-remove').onclick=()=>row.remove();rows.appendChild(row);};
+  card.querySelector('.prod-add-item').onclick=add;add();
+  card.querySelector('.prod-accept-print').onclick=async()=>{
+   const items=[...rows.querySelectorAll('.prod-item-row')].map(r=>({offer_id:r.querySelector('.prod-offer').value,good_qty:Number(r.querySelector('.prod-good').value),scrap_qty:Number(r.querySelector('.prod-scrap').value)}));
+   if(!items.length||items.some(x=>!x.offer_id||!Number.isInteger(x.good_qty)||x.good_qty<0||!Number.isInteger(x.scrap_qty)||x.scrap_qty<0||x.good_qty+x.scrap_qty<1)){alert('Выбери модель и укажи годное количество / брак в каждой строке.');return;}
+   const b=card.querySelector('.prod-accept-print'),msg=card.querySelector('.prod-msg');b.disabled=true;msg.textContent='Рассчитываю расход и списываю пластик FIFO…';
+   try{const r=await api('/api/production/accept','POST',{print_id:card.dataset.print,items});msg.textContent=`Оприходовано. Изделий: ${r.total_good}, брак: ${r.total_scrap}, списано пластика: ${Number(r.consumed_g||0).toFixed(1)} г.`;await loadProduction();await loadMaterialsCatalog();}
+   catch(e){msg.textContent='Не удалось оприходовать: '+e.message;b.disabled=false;}
+  };
  });
 }
-async function loadProduction(){
- try{
-  const d=await api('/api/production');
-  renderProduction(d);
- }catch(e){
-  $('productionList').innerHTML=`<div class="notice error">Не удалось загрузить производство: ${escProd(e.message)}. Проверь, что в Cloudflare создана D1-база и выполнена миграция.</div>`;
- }
-}
-async function createProductionTask(){
- const offer_id=$('prodProduct').value,printer_id=$('prodPrinter').value,quantity=Number($('prodQty').value);
- if(!offer_id){alert('Сначала выбери товар из каталога Ozon.');return;}
- if(!Number.isInteger(quantity)||quantity<1||quantity>999){alert('Количество должно быть от 1 до 999.');return;}
- const p=products.find(x=>x.offer_id===offer_id);
- $('prodCreate').disabled=true;
- try{
-  await api('/api/production/tasks','POST',{offer_id,product_name:p?.name||offer_id,printer_id,quantity});
-  $('prodQty').value='1';await loadProduction();
- }catch(e){alert('Не удалось создать задание: '+e.message);}
- finally{$('prodCreate').disabled=false;}
-}
-$('prodCreate').onclick=createProductionTask;
+async function loadProduction(){try{const [d,e]=await Promise.all([api('/api/production'),api('/api/economics/catalog').catch(()=>({items:[]}))]);renderProduction({...d,products:(e.items||[]).filter(x=>x.is_active!==0)});}catch(e){$('productionList').innerHTML=`<div class="notice error">Не удалось загрузить производство: ${escProd(e.message)}</div>`;}}
 $('prodRefresh').onclick=loadProduction;
-
-async function cleanupProductionTasks(){
- if(!confirm('Удалить все задания, кроме тех, которые сейчас печатаются или стоят на паузе? Будут удалены ожидающие запуска, ожидающие приёмки, принятые, отменённые и задания с ошибкой.'))return;
- const button=$('prodCleanup');button.disabled=true;
- try{
-  const result=await api('/api/production/cleanup','POST',{});
-  await loadProduction();
-  alert(`Удалено заданий: ${Number(result.deleted)||0}. Задания в печати и на паузе сохранены.`);
- }catch(e){alert('Не удалось очистить задания: '+e.message);}
- finally{button.disabled=false;}
-}
-$('prodCleanup').onclick=cleanupProductionTasks;
 
 async function loadShippedStats(){
  const button=$('refreshShipped');
@@ -614,7 +534,7 @@ function renderEconomicsCatalog(){
  const list=$('economicsItems');
  list.innerHTML=groups.map(g=>{
   const first=g.items[0]||{},selectedCount=g.items.filter(x=>economicsSelected.has(String(x.id))).length;
-  return `<div class="econ-model-card"><div class="econ-model-head">${first.image_url?`<img src="${esc(first.image_url)}" alt="" loading="lazy">`:'<div class="econ-model-placeholder">▦</div>'}<div class="econ-model-title"><b>${esc(g.model.name||'Без названия')}</b><small>${g.items.length} артикул(а) · ${g.items.map(x=>esc(x.offer_id)).join(' · ')}</small></div></div><div style="margin-top:8px">${g.items.map(x=>`<label class="econ-variant"><input type="checkbox" data-econ-variant="${esc(x.id)}" ${economicsSelected.has(String(x.id))?'checked':''}><span><b>${esc(x.offer_id)}</b> — ${esc(x.product_name||'')}</span></label>`).join('')}</div><div class="econ-model-actions"><span class="small">${selectedCount?`Выбрано здесь: ${selectedCount}`:`${g.items.length} артикул(а) в модели`}</span><button class="btn secondary compact-btn" data-econ-edit="${esc(g.id)}">Настроить модель</button></div></div>`;
+  return `<div class="econ-model-card"><div class="econ-model-head">${first.image_url?`<img src="${esc(first.image_url)}" alt="" loading="lazy">`:'<div class="econ-model-placeholder">▦</div>'}<div class="econ-model-title"><b>${esc(g.model.name||'Без названия')}</b><small>${g.items.length} артикул(а) · ${g.items.map(x=>esc(x.offer_id)).join(' · ')}</small><small>Нормативы: ${g.model.default_print_minutes?'⏱ время':'○ время'} · ${(economicsData.components||[]).some(c=>String(c.model_id)===String(g.id)&&Number(c.weight_g)>0&&c.material_color_id)?'🧵 пластик':'○ пластик'}</small></div></div><div style="margin-top:8px">${g.items.map(x=>`<label class="econ-variant"><input type="checkbox" data-econ-variant="${esc(x.id)}" ${economicsSelected.has(String(x.id))?'checked':''}><span><b>${esc(x.offer_id)}</b> — ${esc(x.product_name||'')}</span></label>`).join('')}</div><div class="econ-model-actions"><span class="small">${selectedCount?`Выбрано здесь: ${selectedCount}`:`${g.items.length} артикул(а) в модели`}</span><button class="btn secondary compact-btn" data-econ-edit="${esc(g.id)}">Настроить модель</button></div></div>`;
  }).join('')||'<div class="small">По этому запросу ничего не найдено.</div>';
  list.querySelectorAll('[data-econ-variant]').forEach(el=>el.addEventListener('change',()=>{
   const id=String(el.dataset.econVariant);if(el.checked)economicsSelected.add(id);else economicsSelected.delete(id);
@@ -627,17 +547,18 @@ function renderEconomicsCatalog(){
 }
 function renderEconomicsComponents(rows){
  const box=$('economicsComponentsEditor');
- box.innerHTML=(rows||[]).map((c,i)=>`<div class="econ-component" data-component data-material-color-id="${esc(c.material_color_id||'')}"><div class="econ-component-top"><b>Компонент ${i+1}</b><button type="button" class="btn danger component-remove">Удалить</button></div><div class="econ-component-grid"><input class="field component-name" placeholder="Название детали" value="${esc(c.component_name||c.name||'')}"><input class="field component-color" placeholder="Цвет" value="${esc(c.color_name||c.spool_color||'')}"><input class="field component-weight" type="number" min="0" step="0.1" placeholder="Вес, г" value="${c.weight_g??''}"><input class="field component-qty" type="number" min="1" step="1" placeholder="Количество" value="${c.quantity??1}"></div><input class="field component-note" placeholder="Примечание (необязательно)" value="${esc(c.notes||'')}">${c.material_name?`<div class="small" style="margin-top:5px">Материал катушки: ${esc(c.material_name)} · ${esc(c.spool_color||'')}</div>`:''}</div>`).join('');
+ box.innerHTML=(rows||[]).map((c,i)=>{const opts=(materialsData.colors||[]).map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(c.material_color_id||'')?'selected':''}>${esc(x.material_name)} · ${esc(x.color_name)}</option>`).join('');return `<div class="econ-component" data-component><div class="econ-component-top"><b>Компонент ${i+1}</b><button type="button" class="btn danger component-remove">Удалить</button></div><div class="econ-component-grid"><input class="field component-name" placeholder="Название детали" value="${esc(c.component_name||c.name||'')}"><input class="field component-color" placeholder="Цвет / описание" value="${esc(c.color_name||c.spool_color||'')}"><input class="field component-weight" type="number" min="0" step="0.1" placeholder="Вес, г" value="${c.weight_g??''}"><input class="field component-qty" type="number" min="1" step="1" placeholder="Количество" value="${c.quantity??1}"></div><select class="field component-material-color" style="margin-top:7px"><option value="">Материал и цвет катушки (не выбрано)</option>${opts}</select><input class="field component-note" style="margin-top:7px" placeholder="Примечание (необязательно)" value="${esc(c.notes||'')}"></div>`;}).join('');
  box.querySelectorAll('.component-remove').forEach(btn=>btn.addEventListener('click',()=>{btn.closest('[data-component]').remove();renumberEconomicsComponents();}));
 }
 function renumberEconomicsComponents(){$('economicsComponentsEditor').querySelectorAll('[data-component]').forEach((el,i)=>{const b=el.querySelector('.econ-component-top b');if(b)b.textContent=`Компонент ${i+1}`;});}
-function openEconomicsEditor(variantIds,modelId){
+async function openEconomicsEditor(variantIds,modelId){
+ if(!materialsData.colors.length) await loadMaterialsCatalog();
  economicsEditingVariantIds=variantIds.map(String);economicsEditingModelId=String(modelId||'');
  const selectedItems=economicsData.items.filter(x=>economicsEditingVariantIds.includes(String(x.id)));
  const model=economicsData.models.find(x=>String(x.id)===economicsEditingModelId)||{};
  const existingComponents=economicsData.components.filter(x=>String(x.model_id)===economicsEditingModelId);
  $('economicsModelName').value=model.name||selectedItems[0]?.model_name||selectedItems[0]?.product_name||'';
- $('economicsWeight').value=model.default_weight_g??'';$('economicsMinutes').value=model.default_print_minutes??'';
+ $('economicsWeight').value=model.default_weight_g??'';const mins=Number(model.default_print_minutes)||0;$('economicsHours').value=mins?Math.floor(mins/60):'';$('economicsMinutes').value=mins?mins%60:'';
  $('economicsEditorHint').textContent=`Артикулы модели: ${selectedItems.map(x=>x.offer_id).join(', ')||'не выбраны'}.`;
  renderEconomicsComponents(existingComponents);$('economicsSaveStatus').textContent='';
  $('economicsEditor').classList.remove('hidden');$('economicsEditor').scrollIntoView({behavior:'smooth',block:'start'});
@@ -646,9 +567,9 @@ function addEconomicsComponent(){
  const rows=[...$('economicsComponentsEditor').querySelectorAll('[data-component]')].map(el=>({
   component_name:el.querySelector('.component-name').value,color_name:el.querySelector('.component-color').value,
   weight_g:el.querySelector('.component-weight').value,quantity:el.querySelector('.component-qty').value,
-  notes:el.querySelector('.component-note').value,material_color_id:el.dataset.materialColorId||''
+  notes:el.querySelector('.component-note').value,material_color_id:el.querySelector('.component-material-color')?.value||''
  }));
- rows.push({component_name:'',color_name:'',weight_g:'',quantity:1,notes:''});renderEconomicsComponents(rows);
+ rows.push({component_name:'',color_name:'',weight_g:'',quantity:1,notes:'',material_color_id:''});renderEconomicsComponents(rows);
 }
 async function saveEconomicsModel(){
  const name=$('economicsModelName').value.trim();if(!name){alert('Укажи название модели.');return;}
@@ -656,7 +577,7 @@ async function saveEconomicsModel(){
  const components=componentRows.map(el=>({
   component_name:el.querySelector('.component-name').value.trim(),color_name:el.querySelector('.component-color').value.trim(),
   weight_g:Number(el.querySelector('.component-weight').value||0),quantity:Number(el.querySelector('.component-qty').value||1),
-  notes:el.querySelector('.component-note').value.trim(),material_color_id:el.dataset.materialColorId||null
+  notes:el.querySelector('.component-note').value.trim(),material_color_id:el.querySelector('.component-material-color')?.value||null
  }));
  for(let i=0;i<components.length;i++){
   if(!components[i].component_name){alert(`Укажи название компонента №${i+1}.`);return;}
@@ -667,7 +588,7 @@ async function saveEconomicsModel(){
   const saved=await api('/api/economics/models/save','POST',{
    model_id:economicsEditingModelId||undefined,variant_ids:economicsEditingVariantIds,name,
    default_weight_g:$('economicsWeight').value===''?null:Number($('economicsWeight').value),
-   default_print_minutes:$('economicsMinutes').value===''?null:Number($('economicsMinutes').value)
+   default_print_minutes:($('economicsHours').value===''&&$('economicsMinutes').value==='')?null:(Number($('economicsHours').value||0)*60+Number($('economicsMinutes').value||0))
   });
   await api('/api/economics/components/save','POST',{model_id:saved.model_id,components});
   economicsSelected.clear();$('economicsEditor').classList.add('hidden');
@@ -739,7 +660,7 @@ async function loadSharedStocks(){
 }
 $('sharedRefresh').onclick=loadSharedStocks;
 function download(name,data){const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);}
-$('cameraTools').open=localStorage.getItem('ozonCameraToolsOpen')==='1';$('cameraTools').addEventListener('toggle',()=>localStorage.setItem('ozonCameraToolsOpen',$('cameraTools').open?'1':'0'));$('backupTools').open=false;$('saveConfig').onclick=saveConfig;$('testConnection').onclick=testConnection;$('editConfig').onclick=expandConfig;$('testConnectionCompact').onclick=testConnection;$('loadCatalog').onclick=loadCatalog;$('warehouseSelect').onchange=()=>{warehouseId=$('warehouseSelect').value;persist();};$('cameraBtn').onclick=()=>stream?stopCamera():startCamera();$('resumeScanBtn').onclick=resumeScanning;$('clearManual').onclick=()=>{$('manual').value='';$('manualResults').innerHTML='';$('notFound').classList.add('hidden');$('manual').focus();};$('clearMatch').onclick=clearFoundProduct;$('zoomRange').oninput=e=>{setCameraZoom(e.target.value);};$('plus').onclick=addOne;$('minus').onclick=removeCount;const lookupManual=()=>{const raw=$('manual').value.trim();if(!raw)return;const q=/^[0-9-]+$/.test(raw)?(raw.startsWith('21242')?raw:'21242-'+raw):raw;lookup(q);};$('find').onclick=lookupManual;$('manual').addEventListener('input',()=>{ $('match').classList.add('hidden');$('notFound').classList.add('hidden');renderManualSuggestions($('manual').value);});$('manual').onkeydown=e=>{if(e.key==='Enter'){const first=$('manualResults').querySelector('[data-manual-id]');if(first){first.click();}else lookupManual();}};$('prodSearch').addEventListener('input',e=>renderProductionProductSearch(e.target.value));$('prodSearch').addEventListener('focus',()=>{if($('prodSearch').value&&$('prodProduct').value) $('prodSearch').select();});$('prodSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){const first=$('prodSearchResults').querySelector('[data-prod-id]');if(first){e.preventDefault();first.click();}}});document.addEventListener('click',e=>{if(!e.target.closest('.prod-picker'))$('prodSearchResults').classList.add('hidden');});$('reviewBtn').onclick=openReview;$('selectAllZero').onclick=()=>{zeroSelected=new Set(products.filter(p=>!countedSet.has(p.offer_id)).map(p=>p.offer_id));zeroSelectionInitialized=true;renderReview();persist();};$('clearZero').onclick=()=>{zeroSelected.clear();zeroSelectionInitialized=true;renderReview();persist();};$('sendBtn').onclick=send;$('backup').onclick=()=>download('ozon-inventory-api-backup.json',{version:2,products,warehouses,warehouseId,counts:[...counts],counted:[...countedSet],zeroSelected:[...zeroSelected],zeroSelectionInitialized,recent});$('reset').onclick=()=>{if(!confirm('Начать новый пересчёт? Все текущие количества будут сброшены. Каталог Ozon останется загруженным.'))return;counts=new Map();countedSet=new Set();zeroSelected=new Set();zeroSelectionInitialized=false;recent=[];current=null;$('match').classList.add('hidden');$('review').classList.add('hidden');$('sendResult').textContent='';stats();persist();$('ocrInfo').textContent='Новый пересчёт начат с нуля.';};
+$('cameraTools').open=localStorage.getItem('ozonCameraToolsOpen')==='1';$('cameraTools').addEventListener('toggle',()=>localStorage.setItem('ozonCameraToolsOpen',$('cameraTools').open?'1':'0'));$('backupTools').open=false;$('saveConfig').onclick=saveConfig;$('testConnection').onclick=testConnection;$('editConfig').onclick=expandConfig;$('testConnectionCompact').onclick=testConnection;$('loadCatalog').onclick=loadCatalog;$('warehouseSelect').onchange=()=>{warehouseId=$('warehouseSelect').value;persist();};$('cameraBtn').onclick=()=>stream?stopCamera():startCamera();$('resumeScanBtn').onclick=resumeScanning;$('clearManual').onclick=()=>{$('manual').value='';$('manualResults').innerHTML='';$('notFound').classList.add('hidden');$('manual').focus();};$('clearMatch').onclick=clearFoundProduct;$('zoomRange').oninput=e=>{setCameraZoom(e.target.value);};$('plus').onclick=addOne;$('minus').onclick=removeCount;const lookupManual=()=>{const raw=$('manual').value.trim();if(!raw)return;const q=/^[0-9-]+$/.test(raw)?(raw.startsWith('21242')?raw:'21242-'+raw):raw;lookup(q);};$('find').onclick=lookupManual;$('manual').addEventListener('input',()=>{ $('match').classList.add('hidden');$('notFound').classList.add('hidden');renderManualSuggestions($('manual').value);});$('manual').onkeydown=e=>{if(e.key==='Enter'){const first=$('manualResults').querySelector('[data-manual-id]');if(first){first.click();}else lookupManual();}};$('reviewBtn').onclick=openReview;$('selectAllZero').onclick=()=>{zeroSelected=new Set(products.filter(p=>!countedSet.has(p.offer_id)).map(p=>p.offer_id));zeroSelectionInitialized=true;renderReview();persist();};$('clearZero').onclick=()=>{zeroSelected.clear();zeroSelectionInitialized=true;renderReview();persist();};$('sendBtn').onclick=send;$('backup').onclick=()=>download('ozon-inventory-api-backup.json',{version:2,products,warehouses,warehouseId,counts:[...counts],counted:[...countedSet],zeroSelected:[...zeroSelected],zeroSelectionInitialized,recent});$('reset').onclick=()=>{if(!confirm('Начать новый пересчёт? Все текущие количества будут сброшены. Каталог Ozon останется загруженным.'))return;counts=new Map();countedSet=new Set();zeroSelected=new Set();zeroSelectionInitialized=false;recent=[];current=null;$('match').classList.add('hidden');$('review').classList.add('hidden');$('sendResult').textContent='';stats();persist();$('ocrInfo').textContent='Новый пересчёт начат с нуля.';};
 $('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.version!==2||!Array.isArray(d.products))throw new Error('Неподходящий формат копии');products=d.products;warehouses=d.warehouses||[];warehouseId=String(d.warehouseId||'');counts=new Map(d.counts||[]);countedSet=new Set(d.counted||[]);zeroSelected=new Set(d.zeroSelected||[]);zeroSelectionInitialized=!!d.zeroSelectionInitialized;recent=d.recent||[];$('app').classList.remove('hidden');stats();persist();alert('Копия восстановлена. При необходимости заново загрузи актуальный каталог Ozon.');}catch(err){alert('Не удалось восстановить: '+err.message);}finally{e.target.value='';}};
 try{const c=JSON.parse(localStorage.getItem(CONFIG)||'{}');workerUrl=c.workerUrl||'';appToken=c.appToken||'';$('workerUrl').value=workerUrl;$('appToken').value=appToken;if(workerUrl&&appToken){collapseConfig();$('connectionInfo').textContent='Настройки подключения сохранены на этом устройстве.';}const d=JSON.parse(localStorage.getItem(STORE)||'null');if(d&&Array.isArray(d.products)){products=d.products;warehouses=d.warehouses||[];warehouseId=String(d.warehouseId||'');counts=new Map(d.counts||[]);countedSet=new Set(d.counted||[]);zeroSelected=new Set(d.zeroSelected||[]);zeroSelectionInitialized=!!d.zeroSelectionInitialized;recent=d.recent||[];$('app').classList.remove('hidden');$('catalogTag').textContent=products.length+' товаров (сохранено)';$('catalogInfo').textContent='Восстановлен сохранённый каталог. Перед новой инвентаризацией обнови данные из Ozon.';if(warehouses.length){const choices=warehouses.filter(w=>!w.is_rfbs);$('warehouseSelect').innerHTML=choices.map(w=>`<option value="${w.warehouse_id}">${esc(w.name)}</option>`).join('');$('warehouseSelect').value=warehouseId;$('warehouseWrap').classList.toggle('hidden',choices.length<2);}stats();}}catch(e){}
 try{if(!products.length){const cc=JSON.parse(localStorage.getItem(CATALOG_CACHE)||'null');if(cc&&Array.isArray(cc.products)&&Date.now()-cc.at<10*60*1000){products=cc.products;warehouses=cc.warehouses||[];warehouseId=String(cc.warehouseId||'');$('app').classList.remove('hidden');$('catalogTag').textContent=products.length+' товаров (кэш)';$('catalogInfo').textContent='Показан сохранённый каталог. Для актуализации нажми «Загрузить товары из Ozon».';stats();}}}catch(e){}
