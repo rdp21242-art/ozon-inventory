@@ -78,7 +78,7 @@
 .production-task .task-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .production-task .task-meta{font-size:11px;color:var(--muted);margin-top:4px}
 .production-task .task-actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
-.production-task input{max-width:90px}
+.production-task input:not(.prod-offer){max-width:90px}.production-task input.prod-offer{max-width:none;width:100%;min-width:0}.prod-picker{position:relative;min-width:0}.prod-picker .search-results{position:absolute;left:0;right:0;top:100%;margin-top:4px;max-height:280px;overflow:auto;z-index:20;background:#10141b;border:1px solid var(--blue);border-radius:11px;box-shadow:0 10px 28px rgba(0,0,0,.45);padding:4px}.prod-picker .search-results .item{display:block;padding:10px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}.prod-picker .search-results .item b{display:block;color:var(--text);font-size:13px}.prod-picker .search-results .item small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.production-logs{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.production-logs .item{align-items:flex-start}.production-logs .item>div{min-width:0;overflow-wrap:anywhere}
 
 /* Visual refresh */
 :root{--bg:#10131c;--panel:#1a2030;--panel2:#252e42;--line:#39465f;--text:#f4f6ff;--muted:#aab5ca;--blue:#8ba8ff;--green:#51e0b0;--red:#ff7f91;--amber:#ffd071;--violet:#b69cff;--cyan:#69d9ef}
@@ -176,7 +176,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
  <button class="btn secondary compact-btn" id="prodRefresh">↻ Обновить</button>
 </div>
 <div id="printerStatus" class="small muted" style="margin:8px 0">Статусы ещё не получены.</div>
-<div id="productionList" class="list"><div class="small">Ожидающие печати не найдены.</div></div>
+<div id="productionList" class="list"><div class="small">Ожидающие печати не найдены.</div></div><details class="production-logs" id="productionLogsDetails"><summary style="cursor:pointer;font-weight:800">Журнал принтеров и оприходований</summary><div id="productionLogs" class="list" style="margin-top:8px"><div class="small">Журнал ещё не загружен.</div></div></details>
 </section>
 </div>
 <div id="stockBackup">
@@ -451,28 +451,29 @@ function prodStatusLabel(s){return ({printing:'Печатается',paused:'П�
 function renderProduction(data){
  const states=data.printers||{};
  $('printerStatus').innerHTML=Object.keys(PRINTER_NAMES).map(id=>{const x=states[id]||{};return `<div class="item"><div><b>${PRINTER_NAMES[id]}</b><small>${escProd(x.state||'Нет данных')} · ${Number(x.progress||0)}%</small>${x.file_name?`<small>Файл: ${escProd(x.file_name)}</small>`:''}</div><span class="tag ${x.state==='printing'?'good':''}">${x.updated_at?new Date(x.updated_at).toLocaleTimeString():'—'}</span></div>`;}).join('');
- const list=$('productionList'),prints=data.prints||[];
- if(!prints.length){list.innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';return;}
- list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
- const products=data.products||[];
- const productOptions=products.map(x=>`<option value="${escProd(x.offer_id)} — ${escProd(x.product_name||x.offer_id)}"></option>`).join('');
- const dl=document.createElement('datalist');dl.id='production-product-options';dl.innerHTML=productOptions;list.appendChild(dl);
+ const list=$('productionList'),prints=data.prints||[],products=data.products||[];
+ if(!prints.length){list.innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';}
+ else {
+  list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
+ }
+ const logs=$('productionLogs');
+ if(logs){const events=data.logs||[];logs.innerHTML=events.map(e=>{const label=({completed:'Печать завершена',printing:'Печать',paused:'Пауза',idle:'Простой',failed:'Ошибка',cancelled:'Отменено',accepted:'Оприходовано'})[e.state]||e.state||'Событие';return `<div class="item"><div><b>${escProd(PRINTER_NAMES[e.printer_id]||e.printer_id)} · ${escProd(label)}</b><small>${new Date(e.event_at||e.received_at).toLocaleString('ru-RU')} · ${escProd(e.file_name||'Без имени файла')}</small><small>Задание: ${escProd(e.job_id||'—')} · ${Number(e.progress||0)}%</small></div><span class="tag">${escProd(e.state)}</span></div>`;}).join('')||'<div class="small">Записей пока нет.</div>';}
  list.querySelectorAll('[data-print]').forEach(card=>{
   const rows=card.querySelector('[data-items]');
   const add=()=>{
    const row=document.createElement('div');row.className='prod-item-row';
-   row.style.cssText='display:grid;grid-template-columns:minmax(180px,1fr) minmax(100px,130px) minmax(100px,130px) 32px;gap:8px;margin-top:10px;align-items:end';
-   row.innerHTML=`<div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Модель / артикул</label><input class="field prod-offer" list="production-product-options" placeholder="Начни вводить название или артикул" autocomplete="off"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#16834a">Годные, шт.</label><input class="field prod-good" type="number" min="0" step="1" value="1" aria-label="Годные изделия"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#c0392b">Брак, шт.</label><input class="field prod-scrap" type="number" min="0" step="1" value="0" aria-label="Бракованные изделия"></div><button type="button" class="btn danger prod-remove" aria-label="Удалить строку">×</button>`;
+   row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) minmax(75px,100px) minmax(75px,100px) 32px;gap:8px;margin-top:10px;align-items:end';
+   row.innerHTML=`<div class="prod-picker"><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Модель / артикул</label><input class="field prod-offer" placeholder="Начни вводить название или артикул" autocomplete="off"><div class="search-results hidden" role="listbox"></div></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#16834a">Годные, шт.</label><input class="field prod-good" type="number" min="0" step="1" value="1" aria-label="Годные изделия"></div><div><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px;color:#c0392b">Брак, шт.</label><input class="field prod-scrap" type="number" min="0" step="1" value="0" aria-label="Бракованные изделия"></div><button type="button" class="btn danger prod-remove" aria-label="Удалить строку">×</button>`;
+   const input=row.querySelector('.prod-offer'),results=row.querySelector('.search-results');
+   const choose=x=>{input.value=`${x.offer_id} — ${x.product_name||x.offer_id}`;input.dataset.offerId=String(x.offer_id);results.classList.add('hidden');};
+   const search=()=>{const q=input.value.trim().toLocaleLowerCase('ru');delete input.dataset.offerId;if(!q){results.classList.add('hidden');return;}const found=products.filter(x=>String(x.offer_id+' '+(x.product_name||'')).toLocaleLowerCase('ru').includes(q)).slice(0,30);results.innerHTML=found.map(x=>`<div class="item" data-offer="${escProd(x.offer_id)}"><b>${escProd(x.offer_id)}</b><small>${escProd(x.product_name||'Без названия')}</small></div>`).join('')||'<div class="item"><small>Ничего не найдено</small></div>';results.classList.remove('hidden');results.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>{const x=products.find(v=>String(v.offer_id)===el.dataset.offer);if(x)choose(x);});};
+   input.addEventListener('input',search);input.addEventListener('focus',search);input.addEventListener('keydown',e=>{if(e.key==='Escape')results.classList.add('hidden');if(e.key==='Enter'){const first=results.querySelector('[data-offer]');if(first){e.preventDefault();first.click();}}});
    row.querySelector('.prod-remove').onclick=()=>row.remove();rows.appendChild(row);
   };
   card.querySelector('.prod-add-item').onclick=add;add();
   card.querySelector('.prod-accept-print').onclick=async()=>{
-   const items=[...rows.querySelectorAll('.prod-item-row')].map(r=>{
-    const typed=r.querySelector('.prod-offer').value.trim();
-    const match=products.find(x=>typed===`${x.offer_id} — ${x.product_name||x.offer_id}` || typed===String(x.offer_id) || (x.product_name&&typed.toLocaleLowerCase()===String(x.product_name).toLocaleLowerCase()));
-    return {offer_id:match?String(match.offer_id):'',good_qty:Number(r.querySelector('.prod-good').value),scrap_qty:Number(r.querySelector('.prod-scrap').value)};
-   });
-   if(!items.length||items.some(x=>!x.offer_id||!Number.isInteger(x.good_qty)||x.good_qty<0||!Number.isInteger(x.scrap_qty)||x.scrap_qty<0||x.good_qty+x.scrap_qty<1)){alert('Выбери модель из подсказок (можно искать по названию или артикулу) и проверь поля «Годные, шт.» и «Брак, шт.».');return;}
+   const items=[...rows.querySelectorAll('.prod-item-row')].map(r=>{const input=r.querySelector('.prod-offer'),typed=input.value.trim();const match=products.find(x=>String(x.offer_id)===String(input.dataset.offerId||'')||typed===String(x.offer_id)||typed===`${x.offer_id} — ${x.product_name||x.offer_id}`);return {offer_id:match?String(match.offer_id):'',good_qty:Number(r.querySelector('.prod-good').value),scrap_qty:Number(r.querySelector('.prod-scrap').value)};});
+   if(!items.length||items.some(x=>!x.offer_id||!Number.isInteger(x.good_qty)||x.good_qty<0||!Number.isInteger(x.scrap_qty)||x.scrap_qty<0||x.good_qty+x.scrap_qty<1)){alert('Выбери конкретный артикул из результатов поиска и проверь количество годных изделий и брака.');return;}
    const b=card.querySelector('.prod-accept-print'),msg=card.querySelector('.prod-msg');b.disabled=true;msg.textContent='Рассчитываю расход и списываю пластик FIFO…';
    try{const r=await api('/api/production/accept','POST',{print_id:card.dataset.print,items});msg.textContent=`Оприходовано. Изделий: ${r.total_good}, брак: ${r.total_scrap}, списано пластика: ${Number(r.consumed_g||0).toFixed(1)} г.`;await loadProduction();await loadMaterialsCatalog();}
    catch(e){msg.textContent='Не удалось оприходовать: '+e.message;b.disabled=false;}
