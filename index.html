@@ -242,7 +242,7 @@ async function api(path,method='GET',body){
   const safeRead=verb==='GET'||(verb==='POST'&&path==='/api/catalog');
   // Mobile-first: one short retry for safe reads; never retry stock-changing requests.
   const attempts=safeRead?2:1,backoff=[700];
-  const timeoutMs=path==='/api/catalog'?45000:(path.startsWith('/api/production')||path.startsWith('/api/shared')||path.startsWith('/api/materials')||path.startsWith('/api/economics')?20000:15000);
+  const timeoutMs=path==='/api/stocks/update'?90000:(path==='/api/catalog'?45000:(path.startsWith('/api/production')||path.startsWith('/api/shared')||path.startsWith('/api/materials')||path.startsWith('/api/economics')?20000:15000));
   let lastError;
   for(let attempt=0;attempt<attempts;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
@@ -258,7 +258,7 @@ async function api(path,method='GET',body){
       const transientHttp=[408,425,429].includes(Number(e.status))||(Number(e.status)>=500&&Number(e.status)<=599);
       const retry= safeRead&&(networkFailure||transientHttp)&&attempt<attempts-1;
       if(!retry){
-        if(e.name==='AbortError')throw new Error(path==='/api/catalog'?'Worker не успел загрузить каталог за 90 секунд. Попробуй ещё раз.':'Истекло время ожидания ответа Worker.');
+        if(e.name==='AbortError')throw new Error(path==='/api/stocks/update'?'Worker не подтвердил сохранение пересчёта за 90 секунд. Не отправляй повторно вслепую: сначала проверь физические остатки во вкладке «Остатки».':'Истекло время ожидания ответа Worker.');
         if(e instanceof TypeError)throw new Error('Safari не смог завершить сетевой запрос к Worker. Проверь соединение и повтори действие.');
         throw e;
       }
