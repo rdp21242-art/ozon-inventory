@@ -438,6 +438,7 @@ async function send(){
   const payload={warehouse_id:Number(warehouseId),items:chosen.map(p=>({offer_id:p.offer_id,product_id:p.product_id,sku:p.sku,quantity:countedSet.has(p.offer_id)?(counts.get(p.offer_id)||0):0}))};
   $('sendStage').textContent='Worker проверяет актуальные резервы и передаёт остатки в Ozon…';
   const d=await api('/api/stocks/update','POST',payload);$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='100%';
+  if(d.saved){$('sendStage').textContent='Пересчёт сохранён. Синхронизация выполняется в фоне.';$('sendResult').textContent=`Успешно сохранено в базе: ${d.total} из ${d.total} товаров. Данные не зависят от времени ответа Ozon и Яндекс Маркета. Площадкам остатки будут переданы фоновой задачей после сверки заказов. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');return;}
   const failed=d.results.filter(r=>!r.updated);const warnings=d.results.filter(r=>r.reserved_exceeds_count);
   let msg=`Ozon подтвердил обновление: ${d.updated} из ${d.total}. Ошибок: ${d.failed}.`;
   if(warnings.length)msg+=` Внимание: у ${warnings.length} товаров резерв больше пересчитанного количества; доступный остаток отправлен как 0, резерв останется.`;
