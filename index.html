@@ -436,9 +436,9 @@ async function send(){
  $('sendBtn').disabled=true;$('sendProgress').classList.add('active','indeterminate');$('sendProgressBar').style.width='32%';$('sendStage').textContent=`Подготовлено ${chosen.length} товаров. Отправляю запрос в Ozon…`;$('sendResult').textContent='Не закрывай страницу до завершения.';
  try{
   const payload={warehouse_id:Number(warehouseId),items:chosen.map(p=>({offer_id:p.offer_id,product_id:p.product_id,sku:p.sku,quantity:countedSet.has(p.offer_id)?(counts.get(p.offer_id)||0):0}))};
-  $('sendStage').textContent='Worker проверяет актуальные резервы и передаёт остатки в Ozon…';
+  $('sendStage').textContent='Сохраняю физический пересчёт в базе…';
   const d=await api('/api/stocks/update','POST',payload);$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='100%';
-  if(d.saved){$('sendStage').textContent='Пересчёт сохранён. Синхронизация выполняется в фоне.';$('sendResult').textContent=`Успешно сохранено в базе: ${d.total} из ${d.total} товаров. Данные не зависят от времени ответа Ozon и Яндекс Маркета. Площадкам остатки будут переданы фоновой задачей после сверки заказов. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');return;}
+  if(d.saved){$('sendStage').textContent='Пересчёт сохранён. Синхронизация выполняется в фоне.';$('sendResult').textContent=`Успешно сохранено в базе: ${d.total} из ${d.total} товаров. Ручной пересчёт принят как физический остаток. Фоновая задача вычтет только заказы, ещё не переданные в доставку, и рассчитает одинаковый доступный остаток для Ozon и Яндекс Маркета. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');return;}
   const failed=d.results.filter(r=>!r.updated);const warnings=d.results.filter(r=>r.reserved_exceeds_count);
   let msg=`Ozon подтвердил обновление: ${d.updated} из ${d.total}. Ошибок: ${d.failed}.`;
   if(warnings.length)msg+=` Внимание: у ${warnings.length} товаров резерв больше пересчитанного количества; доступный остаток отправлен как 0, резерв останется.`;
