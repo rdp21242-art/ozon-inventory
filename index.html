@@ -135,6 +135,14 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 .app-tab .app-tab-icon{width:29px;height:29px}
 #tabStockBtn .app-tab-icon{background:rgba(38,190,255,.2);color:#26beff}#tabSharedBtn .app-tab-icon{background:rgba(165,255,63,.18);color:#b4ff65}#tabProductionBtn .app-tab-icon{background:rgba(202,75,255,.2);color:#df83ff}#tabMaterialsBtn .app-tab-icon{background:rgba(0,245,218,.18);color:#00f5da}#tabEconomicsBtn .app-tab-icon{background:rgba(255,111,163,.18);color:#ff83b5}
 #tabStockBtn.active{background:linear-gradient(135deg,rgba(0,180,255,.28),rgba(25,60,110,.24));border-color:#21baff;box-shadow:0 0 15px rgba(0,190,255,.17)}#tabSharedBtn.active{background:linear-gradient(135deg,rgba(151,255,56,.22),rgba(30,90,65,.2));border-color:#a5ff3f;box-shadow:0 0 15px rgba(151,255,56,.14)}#tabProductionBtn.active{background:linear-gradient(135deg,rgba(202,75,255,.24),rgba(90,35,125,.2));border-color:#d65cff;box-shadow:0 0 15px rgba(202,75,255,.16)}#tabMaterialsBtn.active{background:linear-gradient(135deg,rgba(0,245,218,.22),rgba(0,95,105,.2));border-color:#00f5da;box-shadow:0 0 15px rgba(0,245,218,.15)}#tabEconomicsBtn.active{background:linear-gradient(135deg,rgba(255,111,163,.24),rgba(160,70,55,.2));border-color:#ff83b5;box-shadow:0 0 15px rgba(255,111,163,.16)}
+
+/* Distinct inner workspaces: every main tab gets its own tinted panel background. */
+#stockTab>.panel{border-color:#246f91;background:linear-gradient(145deg,rgba(0,180,255,.105),transparent 68%),linear-gradient(180deg,rgba(22,39,57,.96),rgba(31,39,51,.98))}
+#stockTab>#scanPanel{border-color:#267e9c;background:linear-gradient(145deg,rgba(0,190,255,.13),rgba(28,38,53,.96) 68%),#252e3b}
+#sharedStocksTab>.panel{border-color:#719b32;background:linear-gradient(145deg,rgba(151,255,56,.12),transparent 68%),linear-gradient(180deg,rgba(38,52,39,.96),rgba(34,43,42,.98))}
+#productionPanel{border-color:#9452b2;background:linear-gradient(145deg,rgba(202,75,255,.13),transparent 68%),linear-gradient(180deg,rgba(49,39,61,.97),rgba(39,42,55,.98))}
+#productionPanel h2{color:#e0a1ff}
+
 #materialsPanel{border-color:#168f89;background:linear-gradient(145deg,rgba(0,245,218,.1),transparent 68%),var(--panel)}#materialsPanel h2,#materialsPanel h3{color:#61f5e1}.materials-section{padding:12px 0;border-top:1px solid rgba(0,245,218,.2);margin-top:12px}.materials-section h3{font-size:14px;margin:0 0 9px}.materials-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.materials-action{background:linear-gradient(135deg,#00d9c2,#00a9c5);color:#062322;border:1px solid #65fff0}.materials-spool{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.materials-spool .spool-info{flex:1;min-width:0}.materials-spool b{display:block}.materials-spool small{display:block;color:var(--muted)}
 @media(max-width:600px){.app-tabs{gap:4px;padding:4px}.app-tab{font-size:10px;min-height:54px}.app-tab .app-tab-icon{width:26px;height:26px;font-size:15px}.materials-form-grid{grid-template-columns:1fr}.materials-section .row>*{min-width:0}}
 
@@ -229,36 +237,31 @@ function persist(){try{localStorage.setItem(STORE,JSON.stringify({products,wareh
 function stats(){const n=countedSet.size,p=[...counts.values()].reduce((a,b)=>a+b,0);$('total').textContent=products.length;$('counted').textContent=n;$('pieces').textContent=p;$('progressBar').style.width=(products.length?n/products.length*100:0)+'%';$('progressText').textContent=`Пересчитано ${n} из ${products.length} товаров`;$('recent').innerHTML=recent.length?recent.slice(0,25).map(x=>`<div class="item recent-row" data-recent-id="${esc(x.offer_id)}"><div><b>${esc(x.offer_id)}</b><small>${esc(x.name)}</small></div><span class="tag good">× ${x.qty} · выбрать</span></div>`).join(''):'Пока ничего не отсканировано';$('recent').querySelectorAll('[data-recent-id]').forEach(el=>el.addEventListener('click',()=>{const p=findProduct(el.dataset.recentId);if(p)lookup(p.offer_id);}));}
 async function api(path,method='GET',body){
   if(!workerUrl||!appToken)throw new Error('Сначала сохрани URL Worker и пароль приложения.');
-  const url=workerUrl.replace(/\/$/,'')+path;
-  const retryable=(path==='/api/health'||path==='/api/catalog');
-  const attempts=retryable?3:1;
+  const url=workerUrl.replace(/\/$/,'')+path,verb=String(method||'GET').toUpperCase();
+  // Retry only idempotent reads. /api/catalog is a read-only POST endpoint by API design.
+  const safeRead=verb==='GET'||(verb==='POST'&&path==='/api/catalog');
+  const attempts=safeRead?4:1,backoff=[1000,2000,4000];
+  const timeoutMs=path==='/api/catalog'?90000:(path.startsWith('/api/production')||path.startsWith('/api/shared')||path.startsWith('/api/materials')||path.startsWith('/api/economics')?60000:35000);
   let lastError;
   for(let attempt=0;attempt<attempts;attempt++){
-    const controller=new AbortController();
-    const timeoutMs=path==='/api/catalog'?90000:25000;
-    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
     try{
-      const headers={'X-App-Token':appToken};
-      if(body!==undefined)headers['Content-Type']='application/json';
-      const r=await fetch(url,{method,headers,body:body!==undefined?JSON.stringify(body):undefined,signal:controller.signal,cache:'no-store',mode:'cors',credentials:'omit'});
-      const raw=await r.text();
-      let d;
-      try{d=raw?JSON.parse(raw):{};}catch(parseError){
-        const preview=String(raw||'').slice(0,260).replace(/\s+/g,' ');
-        throw new Error(`Worker вернул некорректный JSON (HTTP ${r.status}, ${raw.length} байт). Ответ: ${preview||'пустой ответ'}`);
-      }
-      if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);
-      if(d.error)throw new Error(d.error);
-      return d;
+      const headers={'X-App-Token':appToken};if(body!==undefined)headers['Content-Type']='application/json';
+      const r=await fetch(url,{method:verb,headers,body:body!==undefined?JSON.stringify(body):undefined,signal:controller.signal,cache:'no-store',mode:'cors',credentials:'omit'});
+      const raw=await r.text();let d;
+      try{d=raw?JSON.parse(raw):{};}catch(parseError){const preview=String(raw||'').slice(0,260).replace(/\s+/g,' ');const err=new Error(`Worker вернул некорректный JSON (HTTP ${r.status}, ${raw.length} байт). Ответ: ${preview||'пустой ответ'}`);err.status=r.status;throw err;}
+      if(!r.ok){const err=new Error(d.error||`HTTP ${r.status}`);err.status=r.status;throw err;}
+      if(d.error)throw new Error(d.error);return d;
     }catch(e){
-      lastError=e;
-      const networkFailure=e instanceof TypeError||e.name==='AbortError';
-      if(!retryable||!networkFailure||attempt===attempts-1){
+      lastError=e;const networkFailure=e instanceof TypeError||e.name==='AbortError';
+      const transientHttp=[408,425,429].includes(Number(e.status))||(Number(e.status)>=500&&Number(e.status)<=599);
+      const retry= safeRead&&(networkFailure||transientHttp)&&attempt<attempts-1;
+      if(!retry){
         if(e.name==='AbortError')throw new Error(path==='/api/catalog'?'Worker не успел загрузить каталог за 90 секунд. Попробуй ещё раз.':'Истекло время ожидания ответа Worker.');
-        if(e instanceof TypeError)throw new Error('Safari не смог завершить сетевой запрос к Worker. Повторные попытки не помогли.');
+        if(e instanceof TypeError)throw new Error('Safari не смог завершить сетевой запрос к Worker после повторных попыток.');
         throw e;
       }
-      await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+      await new Promise(resolve=>setTimeout(resolve,backoff[attempt]));
     }finally{clearTimeout(timer);}
   }
   throw lastError||new Error('Не удалось связаться с Worker.');
@@ -454,7 +457,7 @@ function renderProduction(data){
  const list=$('productionList'),prints=data.prints||[],products=data.products||[];
  if(!prints.length){list.innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';}
  else {
-  list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div><div class="task-meta">Anycubic Slicer: ${p.slicer_total_g?`${Number(p.slicer_total_g).toFixed(1)} г`:'вес не передан'}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-plate-weight-wrap" style="margin-top:8px"><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Общий вес по слайсеру на всю пластину, г (можно изменить)</label><input class="field prod-plate-weight" type="number" min="0.1" step="0.1" value="${p.slicer_total_g??''}" placeholder="Например, 126.4"></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
+  list.innerHTML=prints.map(p=>`<div class="production-task" data-print="${escProd(p.id)}"><div class="task-head"><div><b>${escProd(PRINTER_NAMES[p.printer_id]||p.printer_id)}</b><div class="task-meta">${escProd(p.file_name||'Файл без названия')} · ${new Date(p.finished_at||p.created_at).toLocaleString()}</div><div class="task-meta">Cloud job: ${escProd(p.job_id)}</div><div class="task-meta">Anycubic Slicer: ${p.slicer_total_g?`${Number(p.slicer_total_g).toFixed(1)} г`:'вес не передан'}</div></div><span class="tag warn">${prodStatusLabel(p.status)}</span></div><div class="prod-plate-weight-wrap" style="margin-top:8px"><label style="display:block;font-size:12px;font-weight:700;margin:0 0 5px">Общий вес по слайсеру на всю пластину, г (можно изменить)</label><input class="field prod-plate-weight" type="number" min="0.1" step="0.1" value="${p.slicer_total_g??''}" placeholder="Например, 126.4"></div><div class="prod-items" data-items></div><div class="row task-actions"><button class="btn secondary prod-add-item">＋ Добавить модель</button><button class="btn success prod-accept-print">Оприходовать печать</button><button type="button" class="btn danger prod-dismiss-print">Убрать из оприходования</button></div><div class="small prod-msg" style="margin-top:6px"></div></div>`).join('');
  }
  const logs=$('productionLogs');
  if(logs){const events=data.logs||[];logs.innerHTML=events.map(e=>{const label=({completed:'Печать завершена',printing:'Печать',paused:'Пауза',idle:'Простой',failed:'Ошибка',cancelled:'Отменено',accepted:'Оприходовано',reversed:'Оприходование отменено'})[e.state]||e.state||'Событие';return `<div class="item"><div><b>${escProd(PRINTER_NAMES[e.printer_id]||e.printer_id)} · ${escProd(label)}</b><small>${new Date(e.event_at||e.received_at).toLocaleString('ru-RU')} · ${escProd(e.file_name||'Без имени файла')}</small><small>Задание: ${escProd(e.job_id||'—')} · ${Number(e.progress||0)}%</small>${e.state==='accepted'&&e.id?`<button type="button" class="btn danger compact-btn" data-reverse-print="${escProd(e.id)}" style="margin-top:7px">Отменить это оприходование</button>`:''}</div><span class="tag">${escProd(e.state)}</span></div>`;}).join('')||'<div class="small">Записей пока нет.</div>';logs.querySelectorAll('[data-reverse-print]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.reversePrint;if(!confirm('Отменить только это оприходование? Годные изделия будут вычтены из физического остатка, а списанный пластик возвращён на исходные катушки.'))return;btn.disabled=true;try{const r=await api('/api/production/reverse','POST',{print_id:id});alert(`Оприходование отменено. Возвращено пластика: ${Number(r.restored_filament_g||0).toFixed(1)} г. Синхронизация: ${r.stock_sync?.paused?'приостановлена':`${r.stock_sync?.delivered||0} отправлено, ${r.stock_sync?.failed||0} ошибок`}.`);await loadProduction();await loadMaterialsCatalog();await loadSharedStocks();}catch(e){alert('Не удалось отменить оприходование: '+e.message);btn.disabled=false;}});}
@@ -471,6 +474,13 @@ function renderProduction(data){
    row.querySelector('.prod-remove').onclick=()=>row.remove();rows.appendChild(row);
   };
   card.querySelector('.prod-add-item').onclick=add;add();
+  card.querySelector('.prod-dismiss-print').onclick=async()=>{
+   const id=card.dataset.print;
+   if(!confirm('Убрать только эту печать из списка ожидающих оприходования? Товар и пластик списываться не будут. Задание останется помеченным как пропущенное, чтобы не появиться снова.'))return;
+   const b=card.querySelector('.prod-dismiss-print');b.disabled=true;
+   try{await api('/api/production/dismiss','POST',{print_id:id});card.remove();if(!$('productionList').querySelector('[data-print]'))$('productionList').innerHTML='<div class="small">Нет завершённых печатей, ожидающих оприходования.</div>';}
+   catch(e){alert('Не удалось убрать печать: '+e.message);b.disabled=false;}
+  };
   card.querySelector('.prod-accept-print').onclick=async()=>{
    const items=[...rows.querySelectorAll('.prod-item-row')].map(r=>{const input=r.querySelector('.prod-offer'),typed=input.value.trim();const match=products.find(x=>String(x.offer_id)===String(input.dataset.offerId||'')||typed===String(x.offer_id)||typed===`${x.offer_id} — ${x.product_name||x.offer_id}`);return {offer_id:match?String(match.offer_id):'',good_qty:Number(r.querySelector('.prod-good').value),scrap_qty:Number(r.querySelector('.prod-scrap').value),actual_weight_g:r.querySelector('.prod-weight').value===''?null:Number(r.querySelector('.prod-weight').value)};});
    if(!items.length||items.some(x=>!x.offer_id||!Number.isInteger(x.good_qty)||x.good_qty<0||!Number.isInteger(x.scrap_qty)||x.scrap_qty<0||x.good_qty+x.scrap_qty<1)){alert('Выбери конкретный артикул из результатов поиска и проверь количество годных изделий и брака.');return;}
@@ -480,7 +490,7 @@ function renderProduction(data){
   };
  });
 }
-async function loadProduction(){try{const [d,e]=await Promise.all([api('/api/production'),api('/api/economics/catalog').catch(()=>({items:[],models:[]}))]);const models=new Map((e.models||[]).map(m=>[String(m.id),m]));const products=(e.items||[]).filter(x=>x.is_active!==0).map(x=>({...x,slicer_weight_g:models.get(String(x.model_id))?.slicer_weight_g??null}));renderProduction({...d,products});}catch(e){$('productionList').innerHTML=`<div class="notice error">Не удалось загрузить производство: ${escProd(e.message)}</div>`;}}
+async function loadProduction(){try{const [d,e]=await Promise.all([api('/api/production'),api('/api/economics/catalog').catch(()=>({items:[],models:[]}))]);const models=new Map((e.models||[]).map(m=>[String(m.id),m]));const products=(e.items||[]).filter(x=>x.is_active!==0).map(x=>({...x,slicer_weight_g:models.get(String(x.model_id))?.slicer_weight_g??null}));renderProduction({...d,products});$('productionRefreshState')?.remove();}catch(e){const list=$('productionList');let state=$('productionRefreshState');if(!state){state=document.createElement('div');state.id='productionRefreshState';state.className='notice error';list.parentNode.insertBefore(state,list);}state.textContent='Не удалось обновить производство: '+e.message+'. Показанные ранее данные сохранены; попробуй обновить ещё раз.';}}
 $('prodRefresh').onclick=loadProduction;
 
 async function loadShippedStats(){
@@ -658,7 +668,7 @@ $('tabEconomicsBtn').onclick=()=>switchAppTab('economics');
 try{const active=localStorage.getItem('ozonInvActiveTab');if(active==='production'||active==='shared'||active==='economics'||active==='materials')switchAppTab(active);}catch(e){}
 async function loadSharedStocks(){
  const list=$('sharedStocksList');if(!list)return;
- $('sharedRefresh').disabled=true;list.innerHTML='<div class="small">Загружаю каталог и актуальные резервы…</div>';
+ $('sharedRefresh').disabled=true;if(!list.querySelector('.shared-stock-item'))list.innerHTML='<div class="small">Загружаю каталог и актуальные резервы…</div>';$('sharedUpdated').textContent='Обновляю данные…';
  try{
   const d=await api('/api/shared/stocks');const items=d.items||[];
   $('sharedTotal').textContent=items.length;
@@ -666,11 +676,11 @@ async function loadSharedStocks(){
   $('sharedReserved').textContent=items.reduce((sum,p)=>sum+(Number(p.reserved)||0),0);
   $('sharedPieces').textContent=items.reduce((sum,p)=>sum+(p.available===null?0:Number(p.available)||0),0);
   const sync=d.sync||{};const syncNote=sync.source_errors?` Ошибки заказов: ${JSON.stringify(sync.source_errors)}`:'';const syncPaused=sync.paused?` СИНХРОНИЗАЦИЯ ПРИОСТАНОВЛЕНА: ${sync.reason||''}`:'';
-  $('sharedUpdated').textContent='Обновлено: '+new Date(d.updated_at||Date.now()).toLocaleString('ru-RU')+` · синхронизация: ${sync.delivered||0} отправлено, ${sync.failed||0} ошибок, ${sync.pending||0} в очереди, ${sync.deferred||0} ожидают полного журнала заказов.`+syncPaused+syncNote;
+  $('sharedUpdated').classList.remove('error');$('sharedUpdated').textContent='Обновлено: '+new Date(d.updated_at||Date.now()).toLocaleString('ru-RU')+` · синхронизация: ${sync.delivered||0} отправлено, ${sync.failed||0} ошибок, ${sync.pending||0} в очереди, ${sync.deferred||0} ожидают полного журнала заказов.`+syncPaused+syncNote;
   list.innerHTML=items.map(p=>`<div class="shared-stock-item">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:'<div style="width:62px;height:62px;flex:0 0 62px;border-radius:10px;background:var(--panel2);display:grid;place-items:center">▦</div>'}<div class="shared-info"><b>${esc(p.offer_id)}</b><div class="shared-name">${esc(p.name)}</div><div class="small" style="margin-top:5px">Физически: <b>${p.physical_count===null?'—':Number(p.physical_count)||0}</b> · Резерв: <b>${Number(p.reserved)||0}</b> · Доступно: <b>${p.available===null?'—':Number(p.available)||0}</b></div><div class="small muted">Ozon: ${Number(p.ozon_reserved)||0} · Яндекс: ${Number(p.yandex_reserved)||0}</div><button type="button" class="btn secondary compact-btn" data-receive-one="${esc(p.offer_id)}" style="margin-top:6px">＋ Приход 1 шт.</button></div></div>`).join('')||'<div class="small">Товары не найдены.</div>';
   list.querySelectorAll('[data-receive-one]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const r=await api('/api/shared/receive-one','POST',{offer_id:btn.dataset.receiveOne});await loadSharedStocks();if(r.sync?.failed||r.sync?.paused)alert('Единица добавлена в физический остаток, но отправка остатков на площадки пока не выполнена. Причина: '+(r.sync?.reason||r.sync?.error||JSON.stringify(r.sync?.source_errors||{})));}catch(e){alert('Не удалось добавить приход: '+e.message);btn.disabled=false;}});
   try{const h=await api('/api/shared/movements');const labels={handover:'Передача перевозчику',production_receipt:'Приход с производства',production_reversal:'Отмена оприходования',manual_receipt:'Ручной приход',order_status:'Статус заказа'};$('sharedMovementList').innerHTML=(h.items||[]).map(m=>{const qty=Number(m.quantity_delta)||0;const qtyText=m.movement_type==='order_status'?'':`${qty>0?'+':''}${qty} шт.`;return `<div class="item"><div><b>${esc(labels[m.movement_type]||m.movement_type)} · ${esc(m.offer_id)}</b><small>${new Date(m.created_at).toLocaleString('ru-RU')} · ${esc(m.marketplace||'')} ${m.order_id?'· заказ '+esc(m.order_id):''} ${m.note?'· '+esc(m.note):''}</small></div><span class="tag ${qty>0?'good':qty<0?'warn':''}">${qtyText||'—'}</span></div>`;}).join('')||'<div class="small">Движений пока нет.</div>';}catch(e){$('sharedMovementList').innerHTML=`<div class="small">Не удалось загрузить историю: ${esc(e.message)}</div>`;}
- }catch(e){list.innerHTML=`<div class="notice error">Не удалось загрузить остатки: ${esc(e.message)}</div>`;}
+ }catch(e){const msg='Не удалось обновить остатки: '+e.message+'. Ранее загруженные данные оставлены на экране.';$('sharedUpdated').textContent=msg;$('sharedUpdated').classList.add('error');if(!list.querySelector('.shared-stock-item'))list.innerHTML=`<div class="notice error">${esc(msg)}</div>`;}
  finally{$('sharedRefresh').disabled=false;}
 }
 $('sharedRefresh').onclick=loadSharedStocks;
@@ -689,7 +699,19 @@ if(workerUrl&&appToken){
     else setStatus('Нет связи');
   }).catch(()=>{setStatus('Нет связи');$('connectionInfo').textContent='Настройки сохранены. Worker сейчас недоступен — нажми «Проверить» для повтора.';});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&workerUrl&&appToken){api('/api/health').then(d=>{if(d.ok){setStatus('Worker подключён');loadShippedStats();}}).catch(()=>setStatus('Нет связи'));}});
+let resumeCheckAt=0,resumeCheckBusy=false;
+async function restoreConnectionAfterResume(){
+ if(document.hidden||!workerUrl||!appToken||resumeCheckBusy||Date.now()-resumeCheckAt<12000)return;
+ resumeCheckBusy=true;resumeCheckAt=Date.now();
+ try{const d=await api('/api/health');if(!d.ok)throw new Error('Worker не подтвердил соединение');setStatus('Worker подключён');loadShippedStats();
+  let active='stock';try{active=localStorage.getItem('ozonInvActiveTab')||'stock';}catch(e){}
+  if(active==='production')loadProduction();else if(active==='shared')loadSharedStocks();else if(active==='materials')loadMaterialsCatalog();else if(active==='economics')loadEconomicsCatalog();
+ }catch(e){setStatus('Нет связи');}finally{resumeCheckBusy=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreConnectionAfterResume();});
+window.addEventListener('pageshow',restoreConnectionAfterResume);
+window.addEventListener('online',restoreConnectionAfterResume);
+window.addEventListener('focus',restoreConnectionAfterResume);
 window.addEventListener('beforeunload',()=>{if(stream)stopCamera();});
 })();
 </script></body></html>
