@@ -1,2 +1,2 @@
-anycubic-cloud-api==0.4.37
-aiohttp>=3.10,<4
+anycubic-cloud-api==0.4.38
+aiohttp>=3.9,<4

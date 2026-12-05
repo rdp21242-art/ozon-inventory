@@ -113,11 +113,22 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
         progress = max(0, min(100, progress))
         file_name = str(getattr(project, "name", "") or "")[:240] if project else ""
         job_id = str(getattr(project, "id", "") or "") if project else f"{local_id}:idle"
+        slicer_total_g = None
+        if project is not None:
+            try:
+                candidate = getattr(project, "slice_total_filament_used", None)
+                candidate = float(candidate) if candidate is not None else None
+                if candidate is not None and 0 < candidate < 10000:
+                    slicer_total_g = round(candidate, 2)
+            except (TypeError, ValueError, OverflowError):
+                slicer_total_g = None
 
         payload = {
             "printer_id": local_id,
             "state": state,
             "progress": progress,
+            "confirmed_success": state == "completed" and progress >= 100,
+            "slicer_total_g": slicer_total_g,
             "file_name": file_name,
             "job_id": job_id,
             "job_in_progress": state in {"printing", "paused"},
