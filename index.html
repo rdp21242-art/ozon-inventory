@@ -258,7 +258,7 @@ async function api(path,method='GET',body){
       const transientHttp=[408,425,429].includes(Number(e.status))||(Number(e.status)>=500&&Number(e.status)<=599);
       const retry= safeRead&&(networkFailure||transientHttp)&&attempt<attempts-1;
       if(!retry){
-        if(e.name==='AbortError')throw new Error(path==='/api/stocks/update'?'Worker не подтвердил сохранение пересчёта за 90 секунд. Не отправляй повторно вслепую: сначала проверь физические остатки во вкладке «Остатки».':'Истекло время ожидания ответа Worker.');
+        if(e.name==='AbortError')throw new Error(path==='/api/stocks/update'?'Worker не подтвердил завершение пересчёта за 90 секунд. Запрос мог быть принят, а синхронизация — продолжаться. Не отправляй повторно вслепую: сначала проверь статус синхронизации во вкладке «Остатки».':'Истекло время ожидания ответа Worker.');
         if(e instanceof TypeError)throw new Error('Safari не смог завершить сетевой запрос к Worker. Проверь соединение и повтори действие.');
         throw e;
       }
@@ -434,17 +434,17 @@ async function send(){
  const skipped=products.length-chosen.length;const zeros=chosen.filter(p=>!countedSet.has(p.offer_id)).length;
  const message=`Отправить остатки в Ozon?\n\nСклад: ${selectedWarehouse()?.name||warehouseId}\nТоваров к обновлению: ${chosen.length}\nНепросканированных с остатком 0: ${zeros}\nПропущенных без изменений: ${skipped}\n\nЭто действие изменит остатки в кабинете Ozon. Отменить отправку после применения нельзя.`;
  if(!confirm(message))return;
- $('sendBtn').disabled=true;$('sendProgress').classList.add('active','indeterminate');$('sendProgressBar').style.width='32%';$('sendStage').textContent=`Подготовлено ${chosen.length} товаров. Отправляю запрос в Ozon…`;$('sendResult').textContent='Не закрывай страницу до завершения.';
+ $('sendBtn').disabled=true;$('sendProgress').classList.add('active','indeterminate');$('sendProgressBar').style.width='32%';$('sendStage').textContent=`Подготовлено ${chosen.length} товаров. Отправляю пересчёт на Ozon и Яндекс Маркет…`;$('sendResult').textContent='Не закрывай страницу до завершения.';
  try{
   const payload={warehouse_id:Number(warehouseId),items:chosen.map(p=>({offer_id:p.offer_id,product_id:p.product_id,sku:p.sku,quantity:countedSet.has(p.offer_id)?(counts.get(p.offer_id)||0):0}))};
   $('sendStage').textContent='Сохраняю физический пересчёт в базе…';
   const d=await api('/api/stocks/update','POST',payload);$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='100%';
-  if(d.saved){$('sendStage').textContent='Пересчёт сохранён. Синхронизация выполняется в фоне.';$('sendResult').textContent=`Успешно сохранено в базе: ${d.total} из ${d.total} товаров. Ручной пересчёт принят как физический остаток. Фоновая задача вычтет только заказы, ещё не переданные в доставку, и рассчитает одинаковый доступный остаток для Ozon и Яндекс Маркета. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');return;}
+  if(d.saved && !d.sync_completed){$('sendStage').textContent='Физический пересчёт сохранён; синхронизация ожидает повторной обработки.';$('sendResult').textContent=`Сохранено в базе: ${d.total} товаров. Остатки маркетплейсов пока не подтверждены. Автоматическое вычитание резервов не отключено. Причина: ${d.message||d.error||'синхронизация временно недоступна'}. Не запускай пересчёт повторно; проверь статус синхронизации во вкладке «Остатки».`;$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='100%';setStatus('Сохранено, синхронизация ожидает');return;}
   const failed=d.results.filter(r=>!r.updated);const warnings=d.results.filter(r=>r.reserved_exceeds_count);
-  let msg=`Ozon подтвердил обновление: ${d.updated} из ${d.total}. Ошибок: ${d.failed}.`;
+  let msg=`Ozon и Яндекс Маркет: подтверждено обновление ${d.updated} из ${d.total} товаров. Ошибок: ${d.failed}.`;
   if(warnings.length)msg+=` Внимание: у ${warnings.length} товаров резерв больше пересчитанного количества; доступный остаток отправлен как 0, резерв останется.`;
   if(failed.length)msg+='\nОшибки:\n'+failed.slice(0,12).map(r=>`${r.offer_id}: ${(r.errors||[]).join(', ')}`).join('\n');
-  $('sendResult').textContent=msg;$('sendStage').textContent=d.failed?'Обработка завершена, есть ошибки.':'Готово. Ozon подтвердил обновление всех выбранных позиций.';setStatus(d.failed?'Есть ошибки':'Остатки отправлены');
+  $('sendResult').textContent=msg;$('sendStage').textContent=d.failed?'Обработка завершена, есть ошибки.':'Готово. Ozon и Яндекс Маркет подтвердили обновление всех выбранных позиций.';setStatus(d.failed?'Есть ошибки':'Остатки отправлены');
  }catch(e){$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='0';$('sendStage').textContent='Отправка не завершена.';$('sendResult').textContent='Ошибка отправки: '+e.message;setStatus('Ошибка отправки');}
  finally{$('sendBtn').disabled=false;}
 }
