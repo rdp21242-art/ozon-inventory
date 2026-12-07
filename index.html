@@ -504,8 +504,13 @@ async function monitorRecountSync(savedAt,total){
    }
    if(isCurrent&&pending===0&&deferred===0&&report.ok){
     const by=report.delivered_by_marketplace||{};
+    if(!(Number(by.ozon)||0)||!(Number(by.yandex)||0)){
+     $('sendStage').textContent='Нет подтверждённой отправки на обе площадки.';
+     $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. Но подтверждённых обновлений: Ozon — ${by.ozon||0}, Яндекс Маркет — ${by.yandex||0}. Это не считается успешной синхронизацией. Повторный пересчёт не нужен; требуется проверка очереди и каталогов.`;
+     return;
+    }
     $('sendStage').textContent='Синхронизация завершена.';
-    $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. Очередь обработана без ошибок. Обработано очередью: Ozon — ${by.ozon||0}, Яндекс Маркет — ${by.yandex||0}. Предупреждения: ${Object.keys(report.source_warnings||{}).length?JSON.stringify(report.source_warnings):'нет'}. Повторный пересчёт не требуется.`;
+    $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. Подтверждено обработкой очереди: Ozon — ${by.ozon||0}, Яндекс Маркет — ${by.yandex||0}. Добавлено в очередь: ${report.queued||0}. Предупреждения: ${Object.keys(report.source_warnings||{}).length?JSON.stringify(report.source_warnings):'нет'}. Повторный пересчёт не требуется.`;
     setStatus('Синхронизация завершена');
     return;
    }
