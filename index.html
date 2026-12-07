@@ -481,18 +481,52 @@ async function recognize(auto=false){
 
 function openReview(){if(!products.length){alert('Сначала загрузи товары из Ozon.');return;}const missing=products.filter(p=>!countedSet.has(p.offer_id));if(!zeroSelectionInitialized){zeroSelected=new Set(missing.map(p=>p.offer_id));zeroSelectionInitialized=true;}renderReview();$('review').classList.remove('hidden');$('review').scrollIntoView({behavior:'smooth',block:'start'});persist();}
 function renderReview(){const missing=products.filter(p=>!countedSet.has(p.offer_id));const counted=products.filter(p=>countedSet.has(p.offer_id));$('reviewCounted').textContent=counted.length;$('reviewZero').textContent=zeroSelected.size;$('reviewSkip').textContent=missing.length-zeroSelected.size;$('missingList').innerHTML=missing.length?missing.map(p=>{const st=(p.warehouse_stocks||{})[String(warehouseId)]||{present:0,reserved:0};return `<label class="checkrow"><input type="checkbox" data-zero="${esc(p.offer_id)}" ${zeroSelected.has(p.offer_id)?'checked':''}><span style="flex:1"><b>${esc(p.offer_id)}</b><small>${esc(p.name)}</small><small>Сейчас Ozon: ${st.present} · резерв: ${st.reserved} · новое: ${zeroSelected.has(p.offer_id)?'0':'без изменений'}</small></span><span class="tag warn">Не сканирован</span></label>`;}).join(''):'<div class="small">Все товары пересчитаны.</div>';$('countedList').innerHTML=counted.length?counted.map(p=>`<div class="item"><div><b>${esc(p.offer_id)}</b><small>${esc(p.name)}</small></div><span class="tag good">${counts.get(p.offer_id)||0} шт.</span></div>`).join(''):'<div class="small">Нет пересчитанных товаров.</div>';$('missingList').querySelectorAll('[data-zero]').forEach(el=>el.addEventListener('change',()=>{el.checked?zeroSelected.add(el.dataset.zero):zeroSelected.delete(el.dataset.zero);renderReview();persist();}));}
+async function monitorRecountSync(savedAt,total){
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ for(let attempt=0;attempt<15;attempt++){
+  await pause(2500);
+  try{
+   const d=await api('/api/inventory/diagnostics');
+   const report=d.last_sync_report;
+   const isCurrent=report?.completed_at&&savedAt&&new Date(report.completed_at).getTime()>=new Date(savedAt).getTime();
+   const pending=Number(d.pending_sync)||0,deferred=Number(d.deferred_offers)||0;
+   if(isCurrent&&report.paused){
+    const reason=Object.keys(report.source_errors||{}).length?JSON.stringify(report.source_errors):report.reason||report.error||'Не удалось получить полные журналы заказов.';
+    $('sendStage').textContent='Остатки сохранены; синхронизация ожидает восстановления API заказов.';
+    $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. Отправка пока приостановлена: ${reason}. В отложенной очереди ${deferred} товаров. Повторный пересчёт НЕ нужен — очередь сохранена.`;
+    return;
+   }
+   if(isCurrent&&(Number(report.failed)||pending>0)){
+    const errs=(d.last_errors||[]).slice(0,8).map(x=>`${x.marketplace} · ${x.offer_id}: ${x.last_error} (попыток: ${x.attempts})`).join('\n');
+    $('sendStage').textContent='Есть ошибки отправки остатков на площадки.';
+    $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. В очереди осталось ${pending}, ошибок при последней отправке: ${report.failed||0}.\n${errs||report.error||'Подробности доступны в диагностике.'}\nНе запускай пересчёт повторно: очередь будет повторно обработана фоновым запуском.`;
+    return;
+   }
+   if(isCurrent&&pending===0&&deferred===0&&report.ok){
+    const by=report.delivered_by_marketplace||{};
+    $('sendStage').textContent='Синхронизация завершена.';
+    $('sendResult').textContent=`Физический пересчёт сохранён: ${total} товаров. Очередь обработана без ошибок. Обработано очередью: Ozon — ${by.ozon||0}, Яндекс Маркет — ${by.yandex||0}. Предупреждения: ${Object.keys(report.source_warnings||{}).length?JSON.stringify(report.source_warnings):'нет'}. Повторный пересчёт не требуется.`;
+    setStatus('Синхронизация завершена');
+    return;
+   }
+   $('sendStage').textContent=`Пересчёт сохранён. Сверяю заказы и отправку… В очереди: ${pending}, ожидают сверки: ${deferred}.`;
+  }catch(e){$('sendStage').textContent='Пересчёт сохранён. Проверяю фоновую синхронизацию…';}
+ }
+ $('sendStage').textContent='Пересчёт сохранён, но синхронизация ещё не завершена.';
+ $('sendResult').textContent='Физические количества уже надёжно сохранены в D1. Автоматически повторно пересчитывать не нужно. Очередь остаётся в базе; открой «Остатки» или проверь диагностику синхронизации. Для автоматических повторов должен быть включён Cron Trigger Worker с расписанием */5 * * * *.';
+}
 async function send(){
  const chosen=products.filter(p=>countedSet.has(p.offer_id)||zeroSelected.has(p.offer_id));
  if(!chosen.length){alert('Нет товаров для отправки.');return;}
  const skipped=products.length-chosen.length;const zeros=chosen.filter(p=>!countedSet.has(p.offer_id)).length;
- const message=`Отправить остатки в Ozon?\n\nСклад: ${selectedWarehouse()?.name||warehouseId}\nТоваров к обновлению: ${chosen.length}\nНепросканированных с остатком 0: ${zeros}\nПропущенных без изменений: ${skipped}\n\nЭто действие изменит остатки в кабинете Ozon. Отменить отправку после применения нельзя.`;
+ const message=`Сохранить физический пересчёт и запустить синхронизацию?\n\nСклад: ${selectedWarehouse()?.name||warehouseId}\nТоваров к обновлению: ${chosen.length}\nНепросканированных с остатком 0: ${zeros}\nПропущенных без изменений: ${skipped}\n\nСначала количества сохраняются в базе. Затем Worker сверяет резервы и отправляет доступный остаток на Ozon и Яндекс Маркет.`;
  if(!confirm(message))return;
  $('sendBtn').disabled=true;$('sendProgress').classList.add('active','indeterminate');$('sendProgressBar').style.width='32%';$('sendStage').textContent=`Подготовлено ${chosen.length} товаров. Отправляю запрос в Ozon…`;$('sendResult').textContent='Не закрывай страницу до завершения.';
  try{
   const payload={warehouse_id:Number(warehouseId),items:chosen.map(p=>({offer_id:p.offer_id,product_id:p.product_id,sku:p.sku,quantity:countedSet.has(p.offer_id)?(counts.get(p.offer_id)||0):0}))};
   $('sendStage').textContent='Сохраняю физический пересчёт в базе…';
   const d=await api('/api/stocks/update','POST',payload);$('sendProgress').classList.remove('indeterminate');$('sendProgressBar').style.width='100%';
-  if(d.saved){$('sendStage').textContent='Пересчёт сохранён. Синхронизация выполняется в фоне.';$('sendResult').textContent=`Успешно сохранено в базе: ${d.total} из ${d.total} товаров. Ручной пересчёт принят как физический остаток. Фоновая задача вычтет только заказы, ещё не переданные в доставку, и рассчитает одинаковый доступный остаток для Ozon и Яндекс Маркета. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');return;}
+  if(d.saved){$('sendStage').textContent=d.background_started?'Пересчёт сохранён. Запущена сверка заказов и синхронизация…':'Пересчёт сохранён. Проверяю запуск фоновой задачи…';$('sendResult').textContent=`Физические остатки сохранены в D1: ${d.total} из ${d.total} товаров. Теперь проверяю фактический результат фоновой синхронизации Ozon и Яндекс Маркета. Не запускай пересчёт повторно.`;setStatus('Пересчёт сохранён');await monitorRecountSync(d.saved_at,d.total);return;}
   const failed=d.results.filter(r=>!r.updated);const warnings=d.results.filter(r=>r.reserved_exceeds_count);
   let msg=`Ozon подтвердил обновление: ${d.updated} из ${d.total}. Ошибок: ${d.failed}.`;
   if(warnings.length)msg+=` Внимание: у ${warnings.length} товаров резерв больше пересчитанного количества; доступный остаток отправлен как 0, резерв останется.`;
