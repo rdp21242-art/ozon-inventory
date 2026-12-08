@@ -168,7 +168,10 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 .production-task .task-head>div{min-width:0;overflow-wrap:anywhere}
 .production-task .task-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .production-task .task-actions .btn{min-width:0;white-space:normal;line-height:1.2}
-.production-task .task-actions .prod-accept-print{grid-column:1/-1;grid-row:1}
+.production-task .task-actions .prod-add-item{grid-column:1/-1;grid-row:1}
+.production-task .task-actions .prod-accept-print{grid-column:auto;grid-row:auto;min-height:44px;font-weight:800}
+.production-task .task-actions .prod-accept-print[data-stock-mode="stock"]{background:linear-gradient(135deg,#b7ff4b,#32dca5);color:#10200c;border:1px solid #aaff72}
+.production-task .task-actions .prod-accept-print[data-stock-mode="nostock"]{background:linear-gradient(135deg,#34445c,#26364b);color:#f1f6ff;border:1px solid #7289a8}
 .production-logs{margin-top:14px}
 @media(max-width:700px){
  #productionTab #productionPanel{width:calc(100vw - 16px);padding:11px;left:50%;margin-top:7px}
