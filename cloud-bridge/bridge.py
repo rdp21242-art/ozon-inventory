@@ -115,13 +115,32 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
         job_id = str(getattr(project, "id", "") or "") if project else f"{local_id}:idle"
         slicer_total_g = None
         if project is not None:
-            try:
-                candidate = getattr(project, "slice_total_filament_used", None)
-                candidate = float(candidate) if candidate is not None else None
-                if candidate is not None and 0 < candidate < 10000:
-                    slicer_total_g = round(candidate, 2)
-            except (TypeError, ValueError, OverflowError):
-                slicer_total_g = None
+            # Anycubic Cloud/API package versions expose slice metadata under
+            # slightly different attribute names. Inspect known aliases without
+            # treating unrelated values (length, volume, etc.) as grams.
+            weight_fields = (
+                "slice_total_filament_used", "slice_total_filament_used_g",
+                "slice_filament_used", "slice_filament_used_g",
+                "total_filament_used", "total_filament_used_g",
+                "filament_used_g", "filament_weight_g", "slice_weight_g",
+            )
+            for field in weight_fields:
+                try:
+                    raw = getattr(project, field, None)
+                    if raw is None or raw == "":
+                        continue
+                    candidate = float(raw)
+                    if 0 < candidate < 10000:
+                        slicer_total_g = round(candidate, 2)
+                        break
+                except (TypeError, ValueError, OverflowError):
+                    continue
+            if slicer_total_g is None:
+                try:
+                    available = [name for name in dir(project) if any(k in name.lower() for k in ("filament", "weight", "slice"))]
+                    LOG.info("Для Cloud job %s вес слайсера не найден. Доступные атрибуты проекта: %s", job_id, ", ".join(available[:40]) or "нет")
+                except Exception:
+                    LOG.info("Для Cloud job %s вес слайсера не найден; объект проекта не раскрывает список атрибутов.", job_id)
 
         payload = {
             "printer_id": local_id,
