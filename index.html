@@ -268,7 +268,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
   <div class="small" id="economicsEditorHint" style="margin:6px 0 10px"></div>
   <label class="small" for="economicsModelName">Название модели</label><input class="field" id="economicsModelName" placeholder="Например, держатель геймпада" style="margin:5px 0 9px">
   <div class="grid" style="grid-template-columns:1fr 1fr"><div><label class="small" for="economicsWeight">Вес одного изделия, г</label><input class="field" id="economicsWeight" type="number" min="0" step="0.1" placeholder="Например, 45"></div><div><label class="small" for="economicsSlicerWeight">Вес по слайсеру, г (если есть)</label><input class="field" id="economicsSlicerWeight" type="number" min="0" step="0.1" placeholder="Можно не заполнять"></div></div>
-  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:8px"><div><label class="small" for="economicsMainColor">Основной материал и цвет катушки</label><select class="field" id="economicsMainColor"><option value="">Не выбран</option></select></div><div><label class="small" for="economicsHours">Время печати, часы / минуты</label><div class="grid" style="grid-template-columns:1fr 1fr;gap:6px"><input class="field" id="economicsHours" type="number" min="0" step="1" placeholder="Часы"><input class="field" id="economicsMinutes" type="number" min="0" max="59" step="1" placeholder="Минуты"></div></div></div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:8px"><div><label class="small" for="economicsMainColor">Материал и цвет катушки для выбранного артикула</label><select class="field" id="economicsMainColor"><option value="">Не выбран</option></select><div class="small" style="margin-top:4px">Выбирай цвет отдельно для каждого артикула в списке ниже.</div></div><div><label class="small" for="economicsHours">Время печати, часы / минуты</label><div class="grid" style="grid-template-columns:1fr 1fr;gap:6px"><input class="field" id="economicsHours" type="number" min="0" step="1" placeholder="Часы"><input class="field" id="economicsMinutes" type="number" min="0" max="59" step="1" placeholder="Минуты"></div></div></div>
   <div class="small" style="margin:8px 0 12px">Для обычного одноцветного изделия достаточно веса, времени и выбора цвета выше. Детали нужны только для изделий из нескольких частей или цветов.</div>
   <details id="economicsAdvancedComponents" style="margin-top:10px"><summary class="btn secondary" style="display:block;cursor:pointer">Дополнительные компоненты · сложное / многоцветное изделие</summary><div class="econ-components-head"><div><b>Состав изделия по артикулам</b><div class="small">Заполняй только если у изделия несколько деталей или цветов.</div></div><button class="btn secondary compact-btn" id="economicsAddComponent" type="button">＋ Компонент</button></div><label class="small" for="economicsVariantSelect">Настраиваемый артикул</label><select class="field" id="economicsVariantSelect" style="margin:5px 0 8px"></select><div id="economicsComponentsEditor"></div></details>
   <button class="btn success wide" id="economicsSave" style="margin-top:12px">Сохранить модель и компоненты</button><div class="small" id="economicsSaveStatus" style="margin-top:8px"></div>
@@ -662,7 +662,7 @@ $('addMaterialColor').onclick=async()=>{try{const material_id=$('colorMaterialSe
 $('receiveSpool').onclick=async()=>{try{const color_id=$('spoolColorSelect').value,weight_g=Number($('spoolWeight').value),price=Number($('spoolPrice').value);if(!color_id||weight_g<=0||price<0)throw Error('Укажи цвет, вес и цену катушки.');await materialPost('/api/materials/spools/receive',{color_id,weight_g,price,supplier:$('spoolSupplier').value,batch:$('spoolBatch').value});$('spoolWeight').value='';$('spoolPrice').value='';$('spoolSupplier').value='';$('spoolBatch').value='';}catch(e){$('materialsStatus').textContent=e.message;}};
 $('saveMaterialMovement').onclick=async()=>{try{const spool_id=$('movementSpoolSelect').value,grams=Number($('movementWeight').value),type=$('movementType').value;if(!spool_id||grams<=0)throw Error('Выбери катушку и укажи граммы.');await materialPost('/api/materials/movement',{spool_id,grams,type,note:$('movementNote').value});$('movementWeight').value='';$('movementNote').value='';}catch(e){$('materialsStatus').textContent=e.message;}};
 let economicsData={items:[],models:[],components:[]};
-let economicsSelected=new Set(),economicsEditingModelId=null,economicsEditingVariantIds=[],economicsVariantComponents={};
+let economicsSelected=new Set(),economicsEditingModelId=null,economicsEditingVariantIds=[],economicsVariantComponents={},economicsVariantMainColors={};
 function economicsCountSelection(){
  $('economicsSelectedCount').textContent=`Выбрано артикулов: ${economicsSelected.size}`;
  $('economicsMerge').disabled=economicsSelected.size<2;
@@ -708,11 +708,17 @@ async function openEconomicsEditor(variantIds,modelId){
  $('economicsWeight').value=model.default_weight_g??'';$('economicsSlicerWeight').value=model.slicer_weight_g??'';const mins=Number(model.default_print_minutes)||0;$('economicsHours').value=mins?Math.floor(mins/60):'';$('economicsMinutes').value=mins?mins%60:'';
  const mainColor=$('economicsMainColor');mainColor.innerHTML='<option value="">Не выбран</option>'+(materialsData.colors||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.material_name)} · ${esc(x.color_name)}</option>`).join('');
  $('economicsEditorHint').textContent=`Артикулы модели: ${selectedItems.map(x=>x.offer_id).join(', ')||'не выбраны'}.`;
- economicsVariantComponents={};
+ economicsVariantComponents={};economicsVariantMainColors={};
  const sel=$('economicsVariantSelect');sel.innerHTML=selectedItems.map(v=>`<option value="${esc(v.id)}">${esc(v.offer_id)} — ${esc(v.product_name||'')}</option>`).join('');
- selectedItems.forEach(v=>{let own=existingComponents.filter(c=>String(c.variant_id||'')===String(v.id));if(!own.length)own=existingComponents.filter(c=>!c.variant_id&&String(c.material_color_id||'')===String(v.material_color_id||''));economicsVariantComponents[String(v.id)]=own.map(c=>({...c}));});
- const firstOwn=economicsVariantComponents[String(sel.value)]||[];mainColor.value=firstOwn.length===1?(firstOwn[0].material_color_id||''):(selectedItems[0]?.material_color_id||'');
- const advanced=$('economicsAdvancedComponents');advanced.open=existingComponents.length>1;
+ selectedItems.forEach(v=>{
+  let own=existingComponents.filter(c=>String(c.variant_id||'')===String(v.id));
+  if(!own.length)own=existingComponents.filter(c=>!c.variant_id&&String(c.material_color_id||'')===String(v.material_color_id||''));
+  economicsVariantComponents[String(v.id)]=own.map(c=>({...c}));
+  economicsVariantMainColors[String(v.id)]=own.length===1?(own[0].material_color_id||''):(v.material_color_id||'');
+ });
+ const firstId=String(sel.value||'');economicsActiveVariantId=firstId;const firstOwn=economicsVariantComponents[firstId]||[];
+ mainColor.value=economicsVariantMainColors[firstId]||'';
+ const advanced=$('economicsAdvancedComponents');const byVariant=new Map();existingComponents.forEach(c=>{const k=String(c.variant_id||'shared');byVariant.set(k,(byVariant.get(k)||0)+1);});advanced.open=[...byVariant.values()].some(n=>n>1)||existingComponents.some(c=>!['Основное изделие','Основное изделие (автоматически)'].includes(String(c.component_name||'')));
  renderEconomicsComponents(firstOwn);$('economicsSaveStatus').textContent='';
  $('economicsEditor').classList.remove('hidden');$('economicsEditor').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -731,13 +737,15 @@ async function saveEconomicsModel(){
  const btn=$('economicsSave');btn.disabled=true;$('economicsSaveStatus').textContent='Сохраняю модель и нормы по артикулам…';
  try{
   const saved=await api('/api/economics/models/save','POST',{model_id:economicsEditingModelId||undefined,variant_ids:economicsEditingVariantIds,name,default_weight_g:$('economicsWeight').value===''?null:Number($('economicsWeight').value),slicer_weight_g:$('economicsSlicerWeight').value===''?null:Number($('economicsSlicerWeight').value),default_print_minutes:($('economicsHours').value===''&&$('economicsMinutes').value==='')?null:(Number($('economicsHours').value||0)*60+Number($('economicsMinutes').value||0))});
+  economicsVariantComponents[String(economicsActiveVariantId||$('economicsVariantSelect').value||'')]=readEconomicsComponentRows();
+  economicsVariantMainColors[String(economicsActiveVariantId||$('economicsVariantSelect').value||'')]=$('economicsMainColor').value||'';
   for(let i=0;i<economicsEditingVariantIds.length;i++){
    const variantId=String(economicsEditingVariantIds[i]);let components=$('economicsAdvancedComponents').open?(economicsVariantComponents[variantId]||[]):[];
-   if(!components.length){const colorId=$('economicsMainColor').value;const weight=Number($('economicsSlicerWeight').value||$('economicsWeight').value||0);if(colorId&&weight>0)components=[{component_name:'Основное изделие',color_name:'',weight_g:weight,quantity:1,notes:'Автоматически из основных параметров модели',material_color_id:colorId}];}
+   if(!components.length){const colorId=economicsVariantMainColors[variantId]||'';const weight=Number($('economicsSlicerWeight').value||$('economicsWeight').value||0);if(colorId&&weight>0)components=[{component_name:'Основное изделие',color_name:'',weight_g:weight,quantity:1,notes:'Основной материал и цвет этого артикула',material_color_id:colorId}];}
    for(let j=0;j<components.length;j++){const c=components[j];if(!c.component_name||!c.material_color_id||!(c.weight_g>0)){throw Error(`Артикул ${economicsData.items.find(x=>String(x.id)===variantId)?.offer_id||variantId}: проверь вес и цвет компонента.`);}}
    await api('/api/economics/components/save','POST',{model_id:saved.model_id,variant_id:variantId,components,clear_legacy:i===economicsEditingVariantIds.length-1});
   }
-  economicsSelected.clear();$('economicsEditor').classList.add('hidden');$('economicsStatus').textContent=`Сохранено. Артикулов в модели: ${saved.moved_variants||0}. Нормативы пластика назначены отдельно каждому артикулу.`;await loadEconomicsCatalog();
+  economicsSelected.clear();economicsActiveVariantId='';$('economicsEditor').classList.add('hidden');$('economicsStatus').textContent=`Сохранено. Артикулов в модели: ${saved.moved_variants||0}. Нормативы пластика назначены отдельно каждому артикулу.`;await loadEconomicsCatalog();
  }catch(e){$('economicsSaveStatus').textContent='Ошибка сохранения: '+e.message;}
  finally{btn.disabled=false;}
 }
@@ -763,7 +771,7 @@ $('economicsMerge').onclick=()=>{
  $('economicsEditorHint').textContent=`Будут объединены артикулы: ${chosen.map(x=>x.offer_id).join(', ')}. Все выбранные артикулы станут вариантами одной модели.`;
 };
 $('economicsAddComponent').onclick=addEconomicsComponent;
-$('economicsVariantSelect').onchange=()=>{const select=$('economicsVariantSelect');if(!select.value)return;economicsVariantComponents[String(select.value)]=readEconomicsComponentRows();renderEconomicsComponents(economicsVariantComponents[String(select.value)]||[]);};$('economicsSave').onclick=saveEconomicsModel;
+$('economicsVariantSelect').onchange=()=>{const select=$('economicsVariantSelect');const nextId=String(select.value||'');if(!nextId)return;const previousId=String(economicsActiveVariantId||'');if(previousId){economicsVariantComponents[previousId]=readEconomicsComponentRows();economicsVariantMainColors[previousId]=$('economicsMainColor').value||'';}economicsActiveVariantId=nextId;renderEconomicsComponents(economicsVariantComponents[nextId]||[]);$('economicsMainColor').value=economicsVariantMainColors[nextId]||'';};$('economicsSave').onclick=saveEconomicsModel;
 $('economicsCancel').onclick=()=>$('economicsEditor').classList.add('hidden');
 $('economicsSearch').addEventListener('input',renderEconomicsCatalog);
 
