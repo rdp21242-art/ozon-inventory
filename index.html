@@ -202,6 +202,18 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 @media(max-width:850px){.economics-workspace{grid-template-columns:1fr}.economics-half{padding:10px}.econ-profit-settings{grid-template-columns:1fr 1fr}}
 @media(max-width:430px){.econ-profit-settings{grid-template-columns:1fr 1fr}.econ-profit-grid{grid-template-columns:1fr 1fr}}
 
+
+/* Desktop workspace: use the monitor instead of keeping the mobile-width column. */
+@media(min-width:1000px){
+ .wrap{max-width:1600px;padding:24px 28px 56px}
+ .top{margin-bottom:22px}
+ .app-tabs{gap:12px;padding:7px;margin:16px 0 20px}
+ .app-tab{flex-direction:row;gap:10px;min-height:68px;padding:10px 14px;font-size:15px;line-height:1.2}
+ .app-tab .app-tab-icon{width:34px;height:34px;font-size:19px}
+ .panel{padding:20px;margin:16px 0}
+ .panel h2{font-size:18px}
+ .small{font-size:13px}
+}
 </style>
 </head>
 <body><div class="wrap">
