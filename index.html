@@ -89,7 +89,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 .success{background:linear-gradient(135deg,#65e7bd,#3ecfa9);color:#08251d}
 .danger{background:linear-gradient(135deg,#713342,#512733);color:#ffe0e5;border:1px solid #985063}
 .tag{background:#2c3550;color:#c9d3ff}.tag.good{background:#174737;color:#a6f2d3}.tag.warn{background:#4b3b20;color:#ffdf9a}
-.app-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 14px;padding:5px;border:1px solid var(--line);border-radius:15px;background:#151b29;position:sticky;top:6px;z-index:5;backdrop-filter:blur(12px)}
+.app-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0 14px;padding:5px;border:1px solid var(--line);border-radius:15px;background:#151b29;position:sticky;top:6px;z-index:5;backdrop-filter:blur(12px)}
 .app-tab{position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:47px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font:700 14px system-ui;cursor:pointer}
 .app-tab span{font-size:18px}.app-tab .app-tab-icon{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-size:17px;background:rgba(139,168,255,.16);box-shadow:inset 0 0 0 1px rgba(139,168,255,.22)}#tabSharedBtn .app-tab-icon{background:rgba(105,217,239,.13);box-shadow:inset 0 0 0 1px rgba(105,217,239,.22)}#tabProductionBtn .app-tab-icon{background:rgba(81,224,176,.13);box-shadow:inset 0 0 0 1px rgba(81,224,176,.22)}.app-tab.active .app-tab-icon{filter:saturate(1.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 3px 10px rgba(0,0,0,.18)}.app-tab.active{background:linear-gradient(135deg,rgba(139,168,255,.22),rgba(182,156,255,.16));border-color:#6577ae;color:#f5f6ff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.035)}
 #tabProductionBtn.active{background:linear-gradient(135deg,rgba(81,224,176,.2),rgba(105,217,239,.13));border-color:#438e88}
@@ -130,7 +130,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(107,128,255,.13),transpar
 :root{--bg:#202329;--panel:#2b3038;--panel2:#373e49;--line:#4a5361;--text:#f5f7fb;--muted:#b0bac8;--blue:#26beff;--green:#a5ff3f;--red:#ff667d;--amber:#ffd166}
 body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e24 100%)}
 .panel{background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 65%),var(--panel);box-shadow:0 7px 22px rgba(0,0,0,.14)}
-.app-tabs{grid-template-columns:repeat(5,minmax(0,1fr));background:#292e37;border-color:#515b69}
+.app-tabs{grid-template-columns:repeat(6,minmax(0,1fr));background:#292e37;border-color:#515b69}
 .app-tab{flex-direction:column;gap:2px;min-height:58px;padding:4px 2px;font-size:12px;line-height:1.15;text-align:center}
 .app-tab .app-tab-icon{width:29px;height:29px}
 #tabStockBtn .app-tab-icon{background:rgba(38,190,255,.2);color:#26beff}#tabSharedBtn .app-tab-icon{background:rgba(165,255,63,.18);color:#b4ff65}#tabProductionBtn .app-tab-icon{background:rgba(202,75,255,.2);color:#df83ff}#tabMaterialsBtn .app-tab-icon{background:rgba(0,245,218,.18);color:#00f5da}#tabEconomicsBtn .app-tab-icon{background:rgba(255,111,163,.18);color:#ff83b5}
@@ -144,7 +144,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 #productionPanel h2{color:#e0a1ff}
 
 #materialsPanel{border-color:#168f89;background:linear-gradient(145deg,rgba(0,245,218,.1),transparent 68%),var(--panel)}#materialsPanel h2,#materialsPanel h3{color:#61f5e1}.materials-section{padding:12px 0;border-top:1px solid rgba(0,245,218,.2);margin-top:12px}.materials-section h3{font-size:14px;margin:0 0 9px}.materials-section>summary{cursor:pointer;list-style:none;font-size:14px;font-weight:850;color:#61f5e1;padding:2px 0}.materials-section>summary::-webkit-details-marker{display:none}.materials-section>summary:after{content:"＋";float:right;color:#00f5da}.materials-section[open]>summary:after{content:"−"}.materials-section[open]>summary{margin-bottom:10px}.materials-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.materials-action{background:linear-gradient(135deg,#00d9c2,#00a9c5);color:#062322;border:1px solid #65fff0}.materials-spool{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}.materials-spool .spool-info{flex:1;min-width:0}.materials-spool b{display:block}.materials-spool small{display:block;color:var(--muted)}
-@media(max-width:600px){.app-tabs{gap:4px;padding:4px}.app-tab{font-size:10px;min-height:54px}.app-tab .app-tab-icon{width:26px;height:26px;font-size:15px}.materials-form-grid{grid-template-columns:1fr}.materials-section .row>*{min-width:0}}
+@media(max-width:600px){.app-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}.app-tab{font-size:10px;min-height:54px}.app-tab .app-tab-icon{width:26px;height:26px;font-size:15px}.materials-form-grid{grid-template-columns:1fr}.materials-section .row>*{min-width:0}}
 
 
 /* Production workspace: two clear desktop columns, stacked on phones. */
@@ -227,6 +227,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
  <button type="button" class="app-tab" id="tabProductionBtn"><span class="app-tab-icon">🖨️</span> Производство</button>
  <button type="button" class="app-tab" id="tabMaterialsBtn"><span class="app-tab-icon">🧵</span> Материалы</button>
  <button type="button" class="app-tab" id="tabEconomicsBtn"><span class="app-tab-icon">📊</span> Экономика</button>
+ <button type="button" class="app-tab" id="tabFinanceBtn"><span class="app-tab-icon">💰</span> Финансы</button>
 </nav>
 <div id="stockTab" class="tab-pane">
 <section class="panel demand-panel"><details id="demandDetails"><summary><span>🔥 Что печатать дальше <small id="demandLeaderSummary" style="display:block;color:var(--muted);font-weight:500">Загрузка лидера спроса…</small></span><button type="button" class="btn secondary compact-btn" id="refreshDemand">↻ Обновить</button></summary><div style="padding-top:10px"><p class="small">Рейтинг по фактически переданным в доставку единицам за 7 и 30 дней. Ozon и Яндекс Маркет объединены без двойного учёта.</p><div id="demandList" class="small">Загружаю статистику спроса…</div></div></details></section>
@@ -274,9 +275,9 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
  <p class="small">Учет пластика по материалу, цвету и отдельным катушкам. Все остатки ведутся в граммах.</p>
  <div class="grid" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><b id="materialsSpoolsCount">—</b><span>катушек</span></div><div class="stat"><b id="materialsWeightTotal">—</b><span>остаток, г</span></div><div class="stat"><b id="materialsValueTotal">—</b><span>стоимость, ₽</span></div></div>
  <details class="materials-section"><summary>Материалы и цвета</summary><div id="materialsColorsList" class="small">Материалы и цвета появятся после загрузки каталога.</div></details>
- <details class="materials-section"><summary>Поступление новой катушки</summary><div class="materials-form-grid"><select id="spoolMaterialSelect"><option value="">Существующий материал</option></select><input class="field" id="spoolNewMaterial" placeholder="Или новый материал, например PETG"><select id="spoolColorSelect"><option value="">Существующий цвет</option></select><input class="field" id="spoolNewColor" placeholder="Или новый цвет, например чёрный"><input class="field" id="spoolWeight" type="number" min="1" step="1" placeholder="Вес катушки, г"><input class="field" id="spoolPrice" type="number" min="0" step="0.01" placeholder="Цена катушки, ₽"><input class="field" id="spoolSupplier" placeholder="Поставщик"><input class="field" id="spoolBatch" placeholder="Партия / заметка"></div><button class="btn materials-action wide" id="receiveSpool" style="margin-top:8px">＋ Добавить катушку на склад</button></details>
+ <details class="materials-section"><summary>Поступление новой катушки</summary><div class="materials-form-grid"><select id="spoolMaterialSelect"><option value="">Существующий материал</option></select><input class="field" id="spoolNewMaterial" placeholder="Или новый материал, например PETG"><select id="spoolColorSelect"><option value="">Существующий цвет</option></select><input class="field" id="spoolNewColor" placeholder="Или новый цвет, например чёрный"><input class="field" id="spoolWeight" type="number" min="1" step="1" placeholder="Вес катушки, г"><input class="field" id="spoolPrice" type="number" min="0" step="0.01" placeholder="Цена катушки, ₽"><input class="field" id="spoolSupplier" placeholder="Поставщик"><input class="field" id="spoolBatch" placeholder="Партия / заметка"></div><button type="button" class="btn materials-action wide" id="receiveSpool" style="margin-top:8px">＋ Добавить катушку на склад</button><div class="small" id="materialsStatus" style="margin-top:8px" aria-live="polite"></div></details>
  <details class="materials-section" open><summary>Катушки на складе</summary><div id="materialsSpoolsList" class="list"><div class="small">Загружаю материалы…</div></div></details>
- <details class="materials-section"><summary>Ручное списание / корректировка</summary><div class="materials-form-grid"><select id="movementSpoolSelect"><option value="">Выбери катушку</option></select><select id="movementType"><option value="consume">Расход пластика</option><option value="adjust">Корректировка остатка</option><option value="waste">Брак / отходы</option></select><input class="field" id="movementWeight" type="number" min="0.1" step="0.1" placeholder="Граммы"><input class="field" id="movementNote" placeholder="Причина / примечание"></div><button class="btn danger wide" id="saveMaterialMovement" style="margin-top:8px">Сохранить движение</button><div class="small" id="materialsStatus" style="margin-top:8px"></div></details>
+ <details class="materials-section"><summary>Ручное списание / корректировка</summary><div class="materials-form-grid"><select id="movementSpoolSelect"><option value="">Выбери катушку</option></select><select id="movementType"><option value="consume">Расход пластика</option><option value="adjust">Корректировка остатка</option><option value="waste">Брак / отходы</option></select><input class="field" id="movementWeight" type="number" min="0.1" step="0.1" placeholder="Граммы"><input class="field" id="movementNote" placeholder="Причина / примечание"></div><button type="button" class="btn danger wide" id="saveMaterialMovement" style="margin-top:8px">Сохранить движение</button></details>
  <details class="materials-section"><summary>История движений · последние 50</summary><div id="materialsMovementsList" class="list"><div class="small">История пока пуста.</div></div></details><details class="materials-section"><summary>Техническая диагностика</summary><button class="btn secondary wide" id="systemDiagnosticsBtn">Проверить D1, принтеры и синхронизацию</button><pre id="systemDiagnosticsOutput" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px"></pre></details>
 </section></div>
 <div id="economicsTab" class="tab-pane hidden">
@@ -306,6 +307,17 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
  </section></div>
 </section>
 </div>
+<div id="financeTab" class="tab-pane hidden">
+<section class="panel" id="financePanel">
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Финансы · фактические начисления Ozon</h2><button class="btn secondary compact-btn" id="financeRefresh">↻ Обновить</button></div>
+ <p class="small">Данные из финансовых начислений Ozon по дням. Повторная загрузка обновляет уже сохранённые операции, чтобы учитывать поздние начисления и корректировки.</p>
+ <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap"><label class="small">Месяц отчёта<input class="field" type="month" id="financeMonth" style="margin-top:5px"></label><button class="btn primary" id="financeSync">Загрузить / пересверить месяц</button></div>
+ <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px"><div class="stat"><b id="financeSales">—</b><span>Продажи по цене продавца</span></div><div class="stat"><b id="financeFees">—</b><span>Удержания и услуги Ozon</span></div><div class="stat"><b id="financePayout">—</b><span>Начисления после расходов Ozon</span></div></div>
+ <div class="small" id="financeStatus" style="margin:10px 0">Выбери месяц и загрузи финансовые начисления.</div>
+ <details class="econ-overview" open><summary class="econ-overview-summary">Сверка по артикулам</summary><div id="financeRows" class="small" style="overflow-x:auto;margin-top:10px">Пока нет загруженных данных.</div></details>
+ <details class="econ-overview"><summary class="econ-overview-summary">Начисления без артикула и прочие операции</summary><div id="financeOther" class="small" style="margin-top:10px">—</div></details>
+ <p class="small" style="margin-top:10px">Важно: первый этап — сверка начислений и услуг Ozon. Итоговая чистая прибыль будет рассчитана после сопоставления SKU с артикулами и сохранённой себестоимостью. Не сопоставленные операции показываются отдельно, а не распределяются наугад.</p>
+</section></div>
 </main><div class="foot">API-ключи Ozon не передаются в браузер. Запись остатков выполняется только после ручного подтверждения. Производственный тест не меняет склад.</div></div>
 <canvas id="canvas" class="hidden"></canvas><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
@@ -326,7 +338,7 @@ async function api(path,method='GET',body){
   const safeRead=verb==='GET'||(verb==='POST'&&path==='/api/catalog');
   const attempts=safeRead?3:1,backoff=[900,1900];
   // Give mobile Safari and Cloudflare enough time for D1-backed workflows.
-  const timeoutMs=path==='/api/stocks/update'?120000:(path==='/api/catalog'?90000:(path.startsWith('/api/production')||path.startsWith('/api/shared')||path.startsWith('/api/materials')||path.startsWith('/api/economics')?60000:45000));
+  const timeoutMs=path==='/api/stocks/update'?120000:(path==='/api/catalog'?90000:(path.startsWith('/api/finance/')?60000:(path.startsWith('/api/production')||path.startsWith('/api/shared')||path.startsWith('/api/materials')||path.startsWith('/api/economics')?60000:45000)));
   let lastError;
   for(let attempt=0;attempt<attempts;attempt++){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
@@ -855,24 +867,35 @@ $('economicsVariantSelect').onchange=()=>{const select=$('economicsVariantSelect
 $('economicsCancel').onclick=returnEconomicsEditorHome;
 $('economicsSearch').addEventListener('input',renderEconomicsCatalog);
 
+function financeFmt(v){return new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2}).format(Number(v)||0);}
+function financeDefaultMonth(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;}
+async function loadFinanceReport(){const month=$('financeMonth');if(!month.value)month.value=financeDefaultMonth();$('financeStatus').textContent='Загружаю сохранённые начисления…';try{const d=await api('/api/finance/ozon/report?month='+encodeURIComponent(month.value));renderFinanceReport(d);}catch(e){$('financeStatus').textContent='Не удалось загрузить финансовую сводку: '+e.message;}}
+function renderFinanceReport(d){$('financeSales').textContent=financeFmt(d.totals?.sales||0);$('financeFees').textContent=financeFmt(d.totals?.fees||0);$('financePayout').textContent=financeFmt(d.totals?.net||0);$('financeStatus').textContent=`Период ${d.month||''} · начислений: ${d.count||0} · последняя синхронизация: ${d.synced_at?new Date(d.synced_at).toLocaleString('ru-RU'):'ещё не выполнялась'}${d.days_loaded?` · дней с данными: ${d.days_loaded}`:''}`;
+ const rows=d.items||[];$('financeRows').innerHTML=rows.length?`<table style="width:100%;border-collapse:collapse;min-width:680px"><thead><tr><th align="left">Артикул / SKU</th><th align="right">Продажи</th><th align="right">Комиссия</th><th align="right">Доставка</th><th align="right">Прочие удержания</th><th align="right">После удержаний</th></tr></thead><tbody>${rows.map(x=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px"><b>${esc(x.offer_id||'Не сопоставлен')}</b><small style="display:block;color:var(--muted)">SKU ${esc(x.sku||'—')} · ${esc(x.product_name||'')}</small></td><td align="right">${financeFmt(x.sales)}</td><td align="right">${financeFmt(x.commission)}</td><td align="right">${financeFmt(x.delivery)}</td><td align="right">${financeFmt(x.other_fees)}</td><td align="right"><b>${financeFmt(x.net)}</b></td></tr>`).join('')}</tbody></table>`:'Начислений по артикулам за период пока нет.';
+ const o=d.other||{};$('financeOther').textContent=`Операции без SKU: ${Number(o.count||0)} · сумма: ${financeFmt(o.amount||0)}. Неизвестные/общие начисления не распределяются по товарам автоматически.`;}
+async function syncFinanceMonth(){const month=$('financeMonth').value||financeDefaultMonth();$('financeSync').disabled=true;try{const [yy,mm]=month.split('-').map(Number),start=new Date(Date.UTC(yy,mm-1,1)),last=new Date(Date.UTC(yy,mm,0)),today=new Date();const stop=last>today?today:last;let cursor=new Date(start),done=0,total=Math.floor((stop-start)/86400000)+1;while(cursor<=stop){const from=new Date(cursor),to=new Date(Math.min(stop.getTime(),from.getTime()+6*86400000));$('financeStatus').textContent=`Загружаю начисления Ozon: ${done} из ${total} дней…`;await api('/api/finance/ozon/sync','POST',{month,date_from:from.toISOString().slice(0,10),date_to:to.toISOString().slice(0,10)});done+=Math.floor((to-from)/86400000)+1;cursor=new Date(to);cursor.setUTCDate(cursor.getUTCDate()+1);}const r=await api('/api/finance/ozon/report?month='+encodeURIComponent(month));renderFinanceReport(r);$('financeStatus').textContent+=` · Синхронизация завершена: ${done} дней.`;}catch(e){$('financeStatus').textContent='Ошибка загрузки финансов Ozon: '+e.message;}finally{$('financeSync').disabled=false;}}
+$('financeSync').onclick=syncFinanceMonth;$('financeRefresh').onclick=loadFinanceReport;
 function switchAppTab(name){
- const production=name==='production',shared=name==='shared',economics=name==='economics',materials=name==='materials';
- $('stockTab').classList.toggle('hidden',production||shared||economics||materials);
+ const production=name==='production',shared=name==='shared',economics=name==='economics',materials=name==='materials',finance=name==='finance';
+ $('stockTab').classList.toggle('hidden',production||shared||economics||materials||finance);
  $('sharedStocksTab').classList.toggle('hidden',!shared);
  $('productionTab').classList.toggle('hidden',!production);
  $('economicsTab').classList.toggle('hidden',!economics);
+ $('financeTab').classList.toggle('hidden',!finance);
  $('materialsTab').classList.toggle('hidden',!materials);
- $('stockBackup').classList.toggle('hidden',production||shared||economics||materials);
+ $('stockBackup').classList.toggle('hidden',production||shared||economics||materials||finance);
  $('tabStockBtn').classList.toggle('active',!production&&!shared&&!economics&&!materials);
  $('tabSharedBtn').classList.toggle('active',shared);
  $('tabProductionBtn').classList.toggle('active',production);
  $('tabMaterialsBtn').classList.toggle('active',materials);
  $('tabEconomicsBtn').classList.toggle('active',economics);
+ $('tabFinanceBtn').classList.toggle('active',finance);
  try{localStorage.setItem('ozonInvActiveTab',name);}catch(e){}
- if(!production&&!shared&&!economics&&!materials)loadDemand();
+ if(!production&&!shared&&!economics&&!materials&&!finance)loadDemand();
  if(production)loadProduction();
  if(shared)loadSharedStocks();
  if(economics)loadEconomicsCatalog();
+ if(finance)loadFinanceReport();
  if(materials)loadMaterialsCatalog();
 }
 $('tabStockBtn').onclick=()=>switchAppTab('stock');
@@ -880,7 +903,8 @@ $('tabSharedBtn').onclick=()=>switchAppTab('shared');
 $('tabProductionBtn').onclick=()=>switchAppTab('production');
 $('tabMaterialsBtn').onclick=()=>switchAppTab('materials');
 $('tabEconomicsBtn').onclick=()=>switchAppTab('economics');
-try{const active=localStorage.getItem('ozonInvActiveTab');if(active==='production'||active==='shared'||active==='economics'||active==='materials')switchAppTab(active);}catch(e){}
+$('tabFinanceBtn').onclick=()=>switchAppTab('finance');
+try{const active=localStorage.getItem('ozonInvActiveTab');if(active==='production'||active==='shared'||active==='economics'||active==='materials'||active==='finance')switchAppTab(active);}catch(e){}
 let sharedStockFilter='all';
 function renderSharedStockCards(){const list=$('sharedStocksList');const items=window.sharedStocksData||[];const q=String($('sharedStocksSearch')?.value||'').trim().toLocaleLowerCase('ru');const shown=items.filter(p=>{const physical=p.physical_count===null?null:Number(p.physical_count)||0;const byFilter=sharedStockFilter==='zero'?physical===0:sharedStockFilter==='low'?physical!==null&&physical<=2:true;return byFilter&&(!q||String(p.offer_id+' '+p.name).toLocaleLowerCase('ru').includes(q));});list.innerHTML=shown.map(p=>`<div class="shared-stock-item" data-search="${esc((p.offer_id+' '+p.name).toLocaleLowerCase('ru'))}">${p.image_url?`<img src="${esc(p.image_url)}" alt="" loading="lazy">`:'<div style="width:62px;height:62px;flex:0 0 62px;border-radius:10px;background:var(--panel2);display:grid;place-items:center">▦</div>'}<div class="shared-info"><b>${esc(p.offer_id)}</b><div class="shared-name">${esc(p.name)}</div><div class="small" style="margin-top:5px">Физически: <b>${p.physical_count===null?'—':Number(p.physical_count)||0}</b> · Резерв: <b>${Number(p.reserved)||0}</b> · Доступно: <b>${p.available===null?'—':Number(p.available)||0}</b></div><div class="small muted">Ozon: ${Number(p.ozon_reserved)||0} · Яндекс: ${Number(p.yandex_reserved)||0}</div><div class="shared-stock-actions"><button type="button" class="btn secondary compact-btn" data-receive-one="${esc(p.offer_id)}">＋ Приход 1 шт.</button><button type="button" class="btn compact-btn expense" data-expense-one="${esc(p.offer_id)}">− Расход</button></div></div></div>`).join('')||'<div class="small">По выбранному фильтру товаров нет.</div>';list.querySelectorAll('[data-receive-one]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const r=await api('/api/shared/receive-one','POST',{offer_id:btn.dataset.receiveOne});await loadSharedStocks();if(r.sync?.failed||r.sync?.paused)alert('Единица добавлена в физический остаток, но отправка остатков на площадки пока не выполнена. Причина: '+(r.sync?.reason||r.sync?.error||JSON.stringify(r.sync?.source_errors||{})));}catch(e){alert('Не удалось добавить приход: '+e.message);btn.disabled=false;}});list.querySelectorAll('[data-expense-one]').forEach(btn=>btn.onclick=async()=>{const offer=btn.dataset.expenseOne;const qtyText=prompt(`Сколько единиц списать с физического остатка по ${offer}?`, '1');if(qtyText===null)return;const qty=Number(String(qtyText).replace(',','.'));if(!Number.isInteger(qty)||qty<1||qty>9999){alert('Укажи целое количество от 1 до 9999.');return;}const note=prompt('Причина расхода (необязательно):','');if(note===null)return;btn.disabled=true;try{const r=await api('/api/shared/expense','POST',{offer_id:offer,quantity:qty,note});await loadSharedStocks();if(r.sync?.failed||r.sync?.paused)alert(`Расход ${qty} шт. записан, но отправка на маркетплейсы не завершена. ${r.sync?.reason||r.sync?.error||JSON.stringify(r.sync?.source_errors||{})}`);else alert(`Расход ${qty} шт. записан. Остатки отправлены на Ozon и Яндекс Маркет.`);}catch(e){alert('Не удалось списать товар: '+e.message);btn.disabled=false;}});}
 async function loadSharedStocks(){
