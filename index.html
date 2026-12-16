@@ -199,7 +199,11 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 /* Inventory list uses the page scroll, not a short nested scroll window. */
 .stock-inventory-column .list{max-height:none;overflow:visible}
 .shared-stock-card{border-bottom:1px solid var(--line);padding:8px 0}
-.shared-stock-card>summary{list-style:none;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:center;cursor:pointer}
+.shared-stock-card>summary{list-style:none;display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:center;cursor:pointer;min-width:0;overflow:hidden}
+.shared-stock-card>summary>img{display:block;width:62px!important;height:62px!important;max-width:62px!important;min-width:62px;object-fit:contain;flex:none;border-radius:9px;background:#fff}
+.shared-stock-card>summary>.shared-info{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.shared-stock-card,.stock-column,.stock-workspace{min-width:0;max-width:100%}
+.stock-column img{max-width:100%}
 .shared-stock-card>summary::-webkit-details-marker{display:none}
 .shared-stock-card>summary:after{content:'⌄';grid-column:2;justify-self:end;color:#70e8ff;font-size:18px;line-height:1;margin-top:-3px}
 .shared-stock-card[open]>summary:after{content:'⌃'}
