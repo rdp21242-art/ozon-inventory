@@ -1,8 +1,7 @@
 """Anycubic Cloud -> Cloudflare Worker production event bridge.
 
 Read-only integration: it never sends commands to a printer.
-This build logs the installed client job/history API surface (names/signatures only)
-so the next patch can use the exact supported history method safely.
+Uses Anycubic Cloud project history for durable completed-job ingestion; current printer state is polled separately.
 """
 from __future__ import annotations
 
@@ -10,8 +9,6 @@ import asyncio
 import logging
 import os
 import sys
-import inspect
-from importlib import metadata
 from datetime import datetime, timezone
 from typing import Any
 
@@ -19,55 +16,6 @@ import aiohttp
 from anycubic_cloud_api import AnycubicAPI, AnycubicAuthMode
 
 LOG = logging.getLogger("anycubic-bridge")
-_API_SURFACE_LOGGED = False
-_PROJECT_SURFACE_TYPES: set[str] = set()
-
-
-def log_api_surface(api: Any) -> None:
-    """Log safe method names/signatures to identify the installed history API.
-
-    Never logs instance attributes or argument values, which may contain secrets.
-    """
-    global _API_SURFACE_LOGGED
-    if _API_SURFACE_LOGGED:
-        return
-    _API_SURFACE_LOGGED = True
-    try:
-        version = metadata.version("anycubic-cloud-api")
-    except Exception:
-        version = "не определена"
-    cls = type(api)
-    LOG.info("Anycubic API package version=%s; client class=%s.%s", version, cls.__module__, cls.__name__)
-    names = []
-    for name in dir(api):
-        if name.startswith("_") or not any(k in name.lower() for k in ("project", "job", "history", "print", "list")):
-            continue
-        try:
-            member = getattr(api, name)
-            if callable(member):
-                try:
-                    signature = str(inspect.signature(member))
-                except Exception:
-                    signature = "(signature unavailable)"
-                names.append(f"{name}{signature}")
-        except Exception:
-            names.append(f"{name}(access failed)")
-    LOG.info("Anycubic methods related to jobs/projects/history: %s", "; ".join(names) if names else "не найдены")
-
-
-def log_project_surface(project: Any) -> None:
-    """Log field names only (never values) once per project class."""
-    if project is None:
-        return
-    cls = type(project)
-    key = f"{cls.__module__}.{cls.__name__}"
-    if key in _PROJECT_SURFACE_TYPES:
-        return
-    _PROJECT_SURFACE_TYPES.add(key)
-    fields = [name for name in dir(project) if not name.startswith("_") and any(k in name.lower() for k in ("id", "status", "progress", "complete", "finish", "fail", "cancel", "name", "filament", "weight", "time", "date", "project", "job"))]
-    LOG.info("Anycubic project class=%s; relevant fields: %s", key, ", ".join(fields[:100]) or "не найдены")
-
-
 MODEL_MAP = {
     20024: "kobra3",    # Anycubic Kobra 3
     20027: "kobra3v2",  # Anycubic Kobra 3 V2
@@ -143,101 +91,211 @@ async def post_event(session: aiohttp.ClientSession, worker_url: str, bridge_tok
     raise RuntimeError(f"Не удалось передать событие в Worker: {last_error}")
 
 
+def project_finished_at(project: Any) -> str:
+    """Return a stable Cloud finish timestamp when available, otherwise now."""
+    value = getattr(project, "finished_timestamp", None) or getattr(project, "created_timestamp", None)
+    if value is None or value == "":
+        return utc_now()
+    try:
+        if isinstance(value, datetime):
+            dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        elif isinstance(value, (int, float)) or str(value).strip().replace(".", "", 1).isdigit():
+            number = float(value)
+            # Cloud timestamps may be seconds or milliseconds.
+            if number > 10_000_000_000:
+                number /= 1000
+            dt = datetime.fromtimestamp(number, tz=timezone.utc)
+        else:
+            raw = str(value).strip().replace("Z", "+00:00")
+            dt = datetime.fromisoformat(raw)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    except (TypeError, ValueError, OverflowError, OSError):
+        LOG.warning("Не удалось разобрать время задания Anycubic %s; использую время получения", getattr(project, "id", "?"))
+        return utc_now()
+
+
+def slicer_weight(project: Any, job_id: str) -> float | None:
+    """Extract only explicit gram-valued filament fields from the Cloud project."""
+    weight_fields = (
+        "slice_total_filament_used", "slice_total_filament_used_g",
+        "slice_filament_used", "slice_filament_used_g",
+        "total_filament_used", "total_filament_used_g",
+        "filament_used_g", "filament_weight_g", "slice_weight_g",
+    )
+    for field in weight_fields:
+        try:
+            raw = getattr(project, field, None)
+            if raw is None or raw == "":
+                continue
+            candidate = float(raw)
+            if 0 < candidate < 10000:
+                return round(candidate, 2)
+        except (TypeError, ValueError, OverflowError):
+            continue
+    LOG.info("Для Cloud job %s вес слайсера не найден", job_id)
+    return None
+
+
+async def fetch_project_history(api: Any) -> list[Any]:
+    """Read recent project-history pages; stop on empty/repeated page.
+
+    list_all_projects() is available in Anycubic Cloud API 0.4.38. The bounded
+    page count protects the bridge from an unexpectedly large account history.
+    Re-reading pages is intentional: Worker uses a deterministic print ID and
+    INSERT OR IGNORE, so retries/backfills cannot create duplicate receipts.
+    """
+    max_pages = max(1, min(20, int(os.getenv("HISTORY_PAGES", "10"))))
+    projects: list[Any] = []
+    seen: set[str] = set()
+    previous_page_signature: tuple[str, ...] | None = None
+
+    for page in range(1, max_pages + 1):
+        batch = await api.list_all_projects(page=page)
+        if isinstance(batch, dict):
+            # raw_data=False should return AnycubicProject objects. Do not guess
+            # at undocumented raw response keys; fail visibly instead.
+            raise RuntimeError("list_all_projects вернул raw dict вместо списка проектов")
+        if not isinstance(batch, list):
+            raise RuntimeError(f"list_all_projects вернул неожиданный тип: {type(batch).__name__}")
+        if not batch:
+            break
+        signature = tuple(str(getattr(x, "id", "")) for x in batch)
+        if signature and signature == previous_page_signature:
+            LOG.warning("Anycubic повторил страницу истории %s; прекращаю пагинацию", page)
+            break
+        previous_page_signature = signature
+        new_on_page = 0
+        for project in batch:
+            project_id = str(getattr(project, "id", "") or "")
+            if not project_id or project_id in seen:
+                continue
+            seen.add(project_id)
+            projects.append(project)
+            new_on_page += 1
+        LOG.info("Anycubic: страница истории %s, проектов %s, новых %s", page, len(batch), new_on_page)
+        if new_on_page == 0:
+            break
+
+    if len(projects) and len(projects) >= max_pages:
+        LOG.info("История ограничена HISTORY_PAGES=%s; при необходимости лимит можно увеличить до 20", max_pages)
+    return projects
+
+
 async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url: str, bridge_token: str) -> None:
-    log_api_surface(api)
     printers = await api.list_my_printers(ignore_init_errors=True)
     if not printers:
         raise RuntimeError("Anycubic Cloud вернул пустой список принтеров")
 
-    mapped = 0
+    printer_by_cloud_id: dict[str, tuple[Any, str, int, str]] = {}
     for printer in printers:
         machine_type = int(getattr(printer, "machine_type", 0) or 0)
         local_id = MODEL_MAP.get(machine_type)
-        name = getattr(printer, "name", None) or getattr(printer, "model", None) or f"printer-{getattr(printer, 'id', '?')}"
+        cloud_id = str(getattr(printer, "id", "") or "")
+        name = getattr(printer, "name", None) or getattr(printer, "model", None) or f"printer-{cloud_id or '?'}"
         if not local_id:
-            LOG.warning("Принтер не сопоставлен: %s (machine_type=%s, cloud_id=%s). Событие не отправлено.", name, machine_type, getattr(printer, "id", "?"))
+            LOG.warning("Принтер не сопоставлен: %s (machine_type=%s, cloud_id=%s). Событие не отправлено.", name, machine_type, cloud_id or "?")
             continue
+        printer_by_cloud_id[cloud_id] = (printer, local_id, machine_type, str(name))
 
-        # One latest project lookup per printer. Only a confirmed successful
-        # completion at 100% is accepted as a finished production task.
+    if not printer_by_cloud_id:
+        raise RuntimeError("Не найдено ни одного принтера с поддерживаемой моделью 20024/20027")
+
+    # 1. Durable backfill: read project history, not only the latest job.
+    history_sent = 0
+    history_failed = 0
+    try:
+        history = await fetch_project_history(api)
+        LOG.info("Anycubic: получено проектов из истории: %s", len(history))
+    except Exception as exc:
+        history = []
+        LOG.exception("Не удалось получить историю проектов Anycubic; текущие состояния всё равно будут опрошены: %s", exc)
+
+    for project in history:
+        cloud_printer_id = str(getattr(project, "printer_id", "") or "")
+        mapped = printer_by_cloud_id.get(cloud_printer_id)
+        if not mapped:
+            continue
+        printer, local_id, machine_type, name = mapped
+        progress = max(0, min(100, int(getattr(project, "progress_percentage", 0) or 0)))
+        state = project_state(project, printer)
+        # Only completed, non-failed, 100% jobs become receipts. History may
+        # contain cancelled/failed/running jobs; those are never ingested.
+        if state != "completed" or progress < 100:
+            continue
+        job_id = str(getattr(project, "id", "") or "")
+        if not job_id:
+            LOG.warning("Пропускаю завершённый проект без ID (принтер %s)", local_id)
+            continue
+        file_name = str(getattr(project, "name", "") or "")[:240]
+        payload = {
+            "printer_id": local_id,
+            "state": "completed",
+            "progress": 100,
+            "confirmed_success": True,
+            "slicer_total_g": slicer_weight(project, job_id),
+            "file_name": file_name,
+            "job_id": job_id,
+            "job_in_progress": False,
+            "occurred_at": project_finished_at(project),
+            "source": "anycubic-cloud-project-history",
+            "cloud_printer_name": name[:120],
+            "machine_type": machine_type,
+            "cloud_printer_id": cloud_printer_id,
+        }
+        try:
+            await post_event(session, worker_url, bridge_token, payload)
+            history_sent += 1
+        except Exception as exc:
+            history_failed += 1
+            LOG.exception("Не удалось передать историческую печать %s (%s): %s", job_id, local_id, exc)
+
+    LOG.info("История Anycubic: отправлено завершённых заданий %s, ошибок доставки %s", history_sent, history_failed)
+
+    # 2. Current live state: keep printer_state accurate after historical
+    # events have been replayed. This does not create receipts for non-finished jobs.
+    mapped_count = 0
+    for printer, local_id, machine_type, name in printer_by_cloud_id.values():
         try:
             project = await api.get_latest_project(printer_id=printer.id)
         except Exception as exc:
-            # A transient failure for one printer must not prevent the other
-            # printer from reporting its state during the same polling cycle.
-            LOG.exception("Не удалось получить последнее задание принтера %s (%s): %s", name, local_id, exc)
+            LOG.exception("Не удалось получить текущее задание принтера %s (%s): %s", name, local_id, exc)
             continue
-        log_project_surface(project)
         state = project_state(project, printer)
-        progress = int(getattr(project, "progress_percentage", 0) or 0) if project else 0
-        progress = max(0, min(100, progress))
+        progress = max(0, min(100, int(getattr(project, "progress_percentage", 0) or 0))) if project else 0
         file_name = str(getattr(project, "name", "") or "")[:240] if project else ""
         job_id = str(getattr(project, "id", "") or "") if project else f"{local_id}:idle"
-        slicer_total_g = None
-        if project is not None:
-            # Anycubic Cloud/API package versions expose slice metadata under
-            # slightly different attribute names. Inspect known aliases without
-            # treating unrelated values (length, volume, etc.) as grams.
-            weight_fields = (
-                "slice_total_filament_used", "slice_total_filament_used_g",
-                "slice_filament_used", "slice_filament_used_g",
-                "total_filament_used", "total_filament_used_g",
-                "filament_used_g", "filament_weight_g", "slice_weight_g",
-            )
-            for field in weight_fields:
-                try:
-                    raw = getattr(project, field, None)
-                    if raw is None or raw == "":
-                        continue
-                    candidate = float(raw)
-                    if 0 < candidate < 10000:
-                        slicer_total_g = round(candidate, 2)
-                        break
-                except (TypeError, ValueError, OverflowError):
-                    continue
-            if slicer_total_g is None:
-                try:
-                    available = [name for name in dir(project) if any(k in name.lower() for k in ("filament", "weight", "slice"))]
-                    LOG.info("Для Cloud job %s вес слайсера не найден. Доступные атрибуты проекта: %s", job_id, ", ".join(available[:40]) or "нет")
-                except Exception:
-                    LOG.info("Для Cloud job %s вес слайсера не найден; объект проекта не раскрывает список атрибутов.", job_id)
-
         payload = {
             "printer_id": local_id,
             "state": state,
             "progress": progress,
             "confirmed_success": state == "completed" and progress >= 100,
-            "slicer_total_g": slicer_total_g,
+            "slicer_total_g": slicer_weight(project, job_id) if project else None,
             "file_name": file_name,
             "job_id": job_id,
             "job_in_progress": state in {"printing", "paused"},
             "occurred_at": utc_now(),
-            "source": "anycubic-cloud-poll",
-            "cloud_printer_name": str(name)[:120],
+            "source": "anycubic-cloud-live-state",
+            "cloud_printer_name": name[:120],
             "machine_type": machine_type,
             "cloud_printer_id": str(getattr(printer, "id", "")),
         }
         try:
             await post_event(session, worker_url, bridge_token, payload)
-            mapped += 1
-            LOG.info(
-                "Состояние принтера %s: %s, %s%%, job_id=%s, файл=%s, подтверждённое завершение=%s",
-                local_id, state, progress, job_id, file_name or "—", payload["confirmed_success"]
-            )
+            mapped_count += 1
         except Exception as exc:
-            # Keep processing the remaining printers even if this delivery fails.
-            LOG.exception("Не удалось передать событие принтера %s (%s): %s", name, local_id, exc)
+            LOG.exception("Не удалось передать текущее состояние принтера %s (%s): %s", name, local_id, exc)
 
-    if mapped == 0:
-        raise RuntimeError("Не удалось отправить состояние ни одного поддерживаемого принтера. Проверь machine_type и ошибки опроса/Worker в логах.")
-    LOG.info("Опрос завершён: успешно отправлено состояний %s из %s принтеров", mapped, len(printers))
-
+    if mapped_count == 0 and not history_sent:
+        raise RuntimeError("Не удалось передать ни историю, ни текущее состояние принтеров. Проверь ошибки выше.")
+    LOG.info("Опрос завершён: история=%s завершённых заданий; текущие состояния=%s из %s принтеров", history_sent, mapped_count, len(printer_by_cloud_id))
 
 async def main() -> None:
     token = required("ANYCUBIC_TOKEN")
     worker_url = required("WORKER_URL")
     bridge_token = required("PRINTER_BRIDGE_TOKEN")
-    poll_seconds = max(30, min(1200, int(os.getenv("POLL_SECONDS", "60"))))
+    poll_seconds = max(60, min(1200, int(os.getenv("POLL_SECONDS", "600"))))
 
     timeout = aiohttp.ClientTimeout(total=35, connect=15, sock_read=25)
     async with aiohttp.ClientSession(timeout=timeout) as session:
