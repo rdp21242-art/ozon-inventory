@@ -9,7 +9,7 @@ import asyncio
 import logging
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import aiohttp
@@ -91,17 +91,16 @@ async def post_event(session: aiohttp.ClientSession, worker_url: str, bridge_tok
     raise RuntimeError(f"Не удалось передать событие в Worker: {last_error}")
 
 
-def project_finished_at(project: Any) -> str:
-    """Return a stable Cloud finish timestamp when available, otherwise now."""
+def project_finished_at(project: Any) -> str | None:
+    """Return the Cloud finish/creation timestamp; unknown dates are rejected."""
     value = getattr(project, "finished_timestamp", None) or getattr(project, "created_timestamp", None)
     if value is None or value == "":
-        return utc_now()
+        return None
     try:
         if isinstance(value, datetime):
             dt = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
         elif isinstance(value, (int, float)) or str(value).strip().replace(".", "", 1).isdigit():
             number = float(value)
-            # Cloud timestamps may be seconds or milliseconds.
             if number > 10_000_000_000:
                 number /= 1000
             dt = datetime.fromtimestamp(number, tz=timezone.utc)
@@ -112,8 +111,8 @@ def project_finished_at(project: Any) -> str:
                 dt = dt.replace(tzinfo=timezone.utc)
         return dt.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     except (TypeError, ValueError, OverflowError, OSError):
-        LOG.warning("Не удалось разобрать время задания Anycubic %s; использую время получения", getattr(project, "id", "?"))
-        return utc_now()
+        LOG.warning("Не удалось разобрать время задания Anycubic %s; задание пропущено", getattr(project, "id", "?"))
+        return None
 
 
 def slicer_weight(project: Any, job_id: str) -> float | None:
@@ -205,6 +204,8 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
     # 1. Durable backfill: read project history, not only the latest job.
     history_sent = 0
     history_failed = 0
+    history_too_old = 0
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
     try:
         history = await fetch_project_history(api)
         LOG.info("Anycubic: получено проектов из истории: %s", len(history))
@@ -228,6 +229,14 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
         if not job_id:
             LOG.warning("Пропускаю завершённый проект без ID (принтер %s)", local_id)
             continue
+        finished_at = project_finished_at(project)
+        if not finished_at:
+            LOG.info("Пропускаю задание %s: Anycubic не передал корректную дату", job_id)
+            continue
+        finished_dt = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
+        if finished_dt < cutoff:
+            history_too_old += 1
+            continue
         file_name = str(getattr(project, "name", "") or "")[:240]
         payload = {
             "printer_id": local_id,
@@ -238,7 +247,7 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
             "file_name": file_name,
             "job_id": job_id,
             "job_in_progress": False,
-            "occurred_at": project_finished_at(project),
+            "occurred_at": finished_at,
             "source": "anycubic-cloud-project-history",
             "cloud_printer_name": name[:120],
             "machine_type": machine_type,
@@ -251,7 +260,7 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
             history_failed += 1
             LOG.exception("Не удалось передать историческую печать %s (%s): %s", job_id, local_id, exc)
 
-    LOG.info("История Anycubic: отправлено завершённых заданий %s, ошибок доставки %s", history_sent, history_failed)
+    LOG.info("История Anycubic за последние 24 часа: отправлено %s, старых пропущено %s, ошибок доставки %s", history_sent, history_too_old, history_failed)
 
     # 2. Current live state: keep printer_state accurate after historical
     # events have been replayed. This does not create receipts for non-finished jobs.
