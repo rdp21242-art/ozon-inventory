@@ -280,6 +280,7 @@ body{background:radial-gradient(ellipse at 50% -20%,#343a45 0%,#202329 58%,#1b1e
 <h2>Производство · Anycubic</h2>
 <p class="small">Запускай печать напрямую из Anycubic Cloud. После успешного завершения на 100% задание появится здесь автоматически. Выбери фактически напечатанные модели, годное количество и брак — при оприходовании выбери конкретную катушку по её метке — расход спишется именно с неё.</p>
 <div class="production-toolbar"><span class="small muted">Состояние оборудования и завершённые задания Cloud</span><button class="btn secondary compact-btn" id="prodRefresh">↻ Обновить</button></div>
+<div class="row" style="align-items:center;justify-content:space-between;margin:8px 0 12px"><button type="button" class="btn primary compact-btn" id="prodHistoryLoad">Загрузить историю за 24 часа</button><span class="small muted" id="prodHistoryStatus" aria-live="polite">История загружается только вручную.</span></div>
 <section class="production-column" id="printQueuePanel" style="margin:12px 0;border-color:#a5ff3f">
  <div class="production-column-head"><span class="production-column-icon">📋</span><div><h3 style="color:#c7ff75">Очередь печати</h3><p>Пополнение по индивидуальному минимальному остатку</p></div><span class="production-count" id="printQueueCount">0</span></div>
  <div id="printQueueList" class="production-list"><div class="small">Очередь появится после загрузки остатков.</div></div>
@@ -689,6 +690,39 @@ async function verifyProductionPrint(printId){
  return last||{status:'unknown'};
 }
 $('prodRefresh').onclick=loadProduction;
+const prodHistoryButton=$('prodHistoryLoad');
+if(prodHistoryButton)prodHistoryButton.onclick=async()=>{
+ prodHistoryButton.disabled=true;
+ const status=$('prodHistoryStatus');
+ if(status)status.textContent='Отправляю запрос Bridge…';
+ try{
+  const queued=await api('/api/production/history/request','POST',{});
+  const requestId=queued.request?.id;
+  if(!requestId)throw new Error('Worker не вернул идентификатор запроса.');
+  if(status)status.textContent='Запрос принят. Ожидаю загрузку из Anycubic Cloud…';
+  let attempts=0;
+  const poll=async()=>{
+   attempts++;
+   try{
+    const result=await api('/api/production/history/status');
+    const job=result.request;
+    if(job&&job.id===requestId){
+     if(job.status==='completed'){
+      if(status)status.textContent=`История обновлена: проверено проектов ${job.projects_found}, новых событий ${job.events_sent}.`;
+      await loadProduction();prodHistoryButton.disabled=false;return;
+     }
+     if(job.status==='failed'){
+      if(status)status.textContent='Ошибка загрузки истории: '+(job.error||'неизвестная ошибка');
+      prodHistoryButton.disabled=false;return;
+     }
+     if(status)status.textContent=job.status==='running'?'Anycubic загружает историю за последние 24 часа…':'Запрос ожидает Bridge…';
+    }
+   }catch(e){if(status)status.textContent='Ожидаю ответ Worker: '+e.message;}
+   if(attempts<180){setTimeout(poll,5000);}else{if(status)status.textContent='Запрос ещё выполняется. Нажми «Обновить» позже, чтобы проверить очередь.';prodHistoryButton.disabled=false;}
+  };
+  setTimeout(poll,3000);
+ }catch(e){if(status)status.textContent='Не удалось запросить историю: '+e.message;prodHistoryButton.disabled=false;}
+};
 
 async function loadDemand(){const box=$('demandList');if(!box)return;box.textContent='Загружаю рейтинг спроса…';try{const d=await api('/api/production/recommendations');const rows=d.items||[];if(rows.length){const lead=rows[0];$('demandLeaderSummary').textContent=`Лидер: ${lead.model_name||lead.offer_id} · ${Number(lead.qty_7d)||0} шт. за 7 дней`;}else{$('demandLeaderSummary').textContent='Пока нет подтверждённых продаж за последние 30 дней.';}box.innerHTML=rows.length?rows.slice(0,12).map((x,i)=>`<div class="demand-row"><div><b class="${i===0?'demand-leader':''}">${esc(x.model_name||x.offer_id)}</b><small style="display:block;color:var(--muted)">${esc(x.offer_id)} · ${esc(x.marketplaces||'Ozon + Яндекс')}</small></div><span class="demand-num">${Number(x.qty_7d)||0}<small style="display:block;color:var(--muted)">7 дн.</small></span><span class="demand-num">${Number(x.qty_30d)||0}<small style="display:block;color:var(--muted)">30 дн.</small></span><span class="demand-stock"><small>Склад: ${Number(x.physical_count)||0}</small></span></div>`).join(''):'Пока нет подтверждённых передач в доставку за последние 30 дней.';}catch(e){box.textContent='Не удалось загрузить спрос: '+e.message;}}
 $('refreshDemand')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();loadDemand();});
