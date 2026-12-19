@@ -137,24 +137,23 @@ def slicer_weight(project: Any, job_id: str) -> float | None:
     return None
 
 
-async def fetch_project_history(api: Any) -> list[Any]:
-    """Read recent project-history pages; stop on empty/repeated page.
+async def fetch_project_history(api: Any, cutoff: datetime) -> list[Any]:
+    """Fetch only recent projects from newest-first Anycubic history pages.
 
-    list_all_projects() is available in Anycubic Cloud API 0.4.38. The bounded
-    page count protects the bridge from an unexpectedly large account history.
-    Re-reading pages is intentional: Worker uses a deterministic print ID and
-    INSERT OR IGNORE, so retries/backfills cannot create duplicate receipts.
+    Pages are requested only after an explicit user command. Once a complete
+    page contains only dated projects older than the 24-hour cutoff, pagination
+    stops and no older pages are requested. Unknown dates do not trigger an
+    early stop because a newer project cannot safely be ruled out.
     """
     max_pages = max(1, min(20, int(os.getenv("HISTORY_PAGES", "10"))))
     projects: list[Any] = []
     seen: set[str] = set()
     previous_page_signature: tuple[str, ...] | None = None
+    reached_cutoff = False
 
     for page in range(1, max_pages + 1):
         batch = await api.list_all_projects(page=page)
         if isinstance(batch, dict):
-            # raw_data=False should return AnycubicProject objects. Do not guess
-            # at undocumented raw response keys; fail visibly instead.
             raise RuntimeError("list_all_projects вернул raw dict вместо списка проектов")
         if not isinstance(batch, list):
             raise RuntimeError(f"list_all_projects вернул неожиданный тип: {type(batch).__name__}")
@@ -166,19 +165,32 @@ async def fetch_project_history(api: Any) -> list[Any]:
             break
         previous_page_signature = signature
         new_on_page = 0
+        page_has_recent = False
+        page_has_unknown_date = False
         for project in batch:
             project_id = str(getattr(project, "id", "") or "")
             if not project_id or project_id in seen:
                 continue
             seen.add(project_id)
-            projects.append(project)
-            new_on_page += 1
-        LOG.info("Anycubic: страница истории %s, проектов %s, новых %s", page, len(batch), new_on_page)
-        if new_on_page == 0:
+            finished_at = project_finished_at(project)
+            if not finished_at:
+                page_has_unknown_date = True
+                continue
+            finished_dt = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
+            if finished_dt >= cutoff:
+                projects.append(project)
+                new_on_page += 1
+                page_has_recent = True
+        LOG.info("Anycubic: страница истории %s, проектов в окне 24 ч %s из %s", page, new_on_page, len(batch))
+        if new_on_page == 0 and not page_has_unknown_date:
+            reached_cutoff = True
+            LOG.info("Anycubic: достигнута граница 24 часов; следующие страницы не запрашиваются")
             break
+        if len(seen) and new_on_page == 0 and page_has_unknown_date:
+            LOG.warning("Anycubic: на странице есть проекты без даты; продолжаю ограниченную пагинацию")
 
-    if len(projects) and len(projects) >= max_pages:
-        LOG.info("История ограничена HISTORY_PAGES=%s; при необходимости лимит можно увеличить до 20", max_pages)
+    if not reached_cutoff and page == max_pages and projects:
+        LOG.warning("История ограничена HISTORY_PAGES=%s; достигнут лимит страниц до границы 24 часов", max_pages)
     return projects
 
 
@@ -201,69 +213,7 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
     if not printer_by_cloud_id:
         raise RuntimeError("Не найдено ни одного принтера с поддерживаемой моделью 20024/20027")
 
-    # 1. Durable backfill: read project history, not only the latest job.
-    history_sent = 0
-    history_failed = 0
-    history_too_old = 0
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
-    try:
-        history = await fetch_project_history(api)
-        LOG.info("Anycubic: получено проектов из истории: %s", len(history))
-    except Exception as exc:
-        history = []
-        LOG.exception("Не удалось получить историю проектов Anycubic; текущие состояния всё равно будут опрошены: %s", exc)
-
-    for project in history:
-        cloud_printer_id = str(getattr(project, "printer_id", "") or "")
-        mapped = printer_by_cloud_id.get(cloud_printer_id)
-        if not mapped:
-            continue
-        printer, local_id, machine_type, name = mapped
-        progress = max(0, min(100, int(getattr(project, "progress_percentage", 0) or 0)))
-        state = project_state(project, printer)
-        # Only completed, non-failed, 100% jobs become receipts. History may
-        # contain cancelled/failed/running jobs; those are never ingested.
-        if state != "completed" or progress < 100:
-            continue
-        job_id = str(getattr(project, "id", "") or "")
-        if not job_id:
-            LOG.warning("Пропускаю завершённый проект без ID (принтер %s)", local_id)
-            continue
-        finished_at = project_finished_at(project)
-        if not finished_at:
-            LOG.info("Пропускаю задание %s: Anycubic не передал корректную дату", job_id)
-            continue
-        finished_dt = datetime.fromisoformat(finished_at.replace("Z", "+00:00"))
-        if finished_dt < cutoff:
-            history_too_old += 1
-            continue
-        file_name = str(getattr(project, "name", "") or "")[:240]
-        payload = {
-            "printer_id": local_id,
-            "state": "completed",
-            "progress": 100,
-            "confirmed_success": True,
-            "slicer_total_g": slicer_weight(project, job_id),
-            "file_name": file_name,
-            "job_id": job_id,
-            "job_in_progress": False,
-            "occurred_at": finished_at,
-            "source": "anycubic-cloud-project-history",
-            "cloud_printer_name": name[:120],
-            "machine_type": machine_type,
-            "cloud_printer_id": cloud_printer_id,
-        }
-        try:
-            await post_event(session, worker_url, bridge_token, payload)
-            history_sent += 1
-        except Exception as exc:
-            history_failed += 1
-            LOG.exception("Не удалось передать историческую печать %s (%s): %s", job_id, local_id, exc)
-
-    LOG.info("История Anycubic за последние 24 часа: отправлено %s, старых пропущено %s, ошибок доставки %s", history_sent, history_too_old, history_failed)
-
-    # 2. Current live state: keep printer_state accurate after historical
-    # events have been replayed. This does not create receipts for non-finished jobs.
+    # Current live state is polled independently of the manual history backfill.
     mapped_count = 0
     for printer, local_id, machine_type, name in printer_by_cloud_id.values():
         try:
@@ -296,9 +246,113 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
         except Exception as exc:
             LOG.exception("Не удалось передать текущее состояние принтера %s (%s): %s", name, local_id, exc)
 
-    if mapped_count == 0 and not history_sent:
-        raise RuntimeError("Не удалось передать ни историю, ни текущее состояние принтеров. Проверь ошибки выше.")
-    LOG.info("Опрос завершён: история=%s завершённых заданий; текущие состояния=%s из %s принтеров", history_sent, mapped_count, len(printer_by_cloud_id))
+    if mapped_count == 0:
+        raise RuntimeError("Не удалось передать текущее состояние принтеров. Проверь ошибки выше.")
+    LOG.info("Опрос состояния завершён: %s из %s принтеров", mapped_count, len(printer_by_cloud_id))
+
+async def fetch_history_command(session: aiohttp.ClientSession, worker_url: str, bridge_token: str) -> dict[str, Any] | None:
+    url = worker_url.rstrip('/') + '/api/printer/history/next'
+    async with session.get(url, headers={'X-Bridge-Token': bridge_token}, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+        raw = await resp.text()
+        if resp.status >= 400:
+            raise RuntimeError(f'Worker history queue HTTP {resp.status}: {raw[:300]}')
+        data = await resp.json()
+        return data.get('request') if isinstance(data, dict) else None
+
+
+async def finish_history_command(session: aiohttp.ClientSession, worker_url: str, bridge_token: str,
+                                 request_id: str, status: str, projects_found: int,
+                                 events_sent: int, error: str | None = None) -> None:
+    url = worker_url.rstrip('/') + '/api/printer/history/complete'
+    payload = {'request_id': request_id, 'status': status, 'projects_found': projects_found,
+               'events_sent': events_sent, 'error': (error or '')[:500]}
+    async with session.post(url, json=payload, headers={'X-Bridge-Token': bridge_token},
+                            timeout=aiohttp.ClientTimeout(total=20)) as resp:
+        raw = await resp.text()
+        if resp.status >= 400:
+            raise RuntimeError(f'Worker history completion HTTP {resp.status}: {raw[:300]}')
+
+
+async def process_history_request(api: Any, session: aiohttp.ClientSession, worker_url: str,
+                                  bridge_token: str, request: dict[str, Any]) -> None:
+    request_id = str(request.get('id') or '')
+    projects_found = 0
+    events_sent = 0
+    try:
+        printers = await api.list_my_printers(ignore_init_errors=True)
+        printer_by_cloud_id: dict[str, tuple[Any, str, int, str]] = {}
+        for printer in printers or []:
+            machine_type = int(getattr(printer, 'machine_type', 0) or 0)
+            local_id = MODEL_MAP.get(machine_type)
+            cloud_id = str(getattr(printer, 'id', '') or '')
+            name = getattr(printer, 'name', None) or getattr(printer, 'model', None) or f'printer-{cloud_id or "?"}'
+            if local_id:
+                printer_by_cloud_id[cloud_id] = (printer, local_id, machine_type, str(name))
+        if not printer_by_cloud_id:
+            raise RuntimeError('Не найдены поддерживаемые принтеры Anycubic Kobra 3 / Kobra 3 V2.')
+
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        history = await fetch_project_history(api, cutoff)
+        # fetch_project_history already stops at the 24-hour boundary; keep this final guard too.
+        for project in history:
+            projects_found += 1
+            cloud_printer_id = str(getattr(project, 'printer_id', '') or '')
+            mapped = printer_by_cloud_id.get(cloud_printer_id)
+            if not mapped:
+                continue
+            printer, local_id, machine_type, name = mapped
+            progress = max(0, min(100, int(getattr(project, 'progress_percentage', 0) or 0)))
+            if project_state(project, printer) != 'completed' or progress < 100:
+                continue
+            job_id = str(getattr(project, 'id', '') or '')
+            if not job_id:
+                continue
+            finished_at = project_finished_at(project)
+            if not finished_at:
+                continue
+            finished_dt = datetime.fromisoformat(finished_at.replace('Z', '+00:00'))
+            if finished_dt < cutoff:
+                continue
+            payload = {
+                'printer_id': local_id, 'state': 'completed', 'progress': 100,
+                'confirmed_success': True, 'slicer_total_g': slicer_weight(project, job_id),
+                'file_name': str(getattr(project, 'name', '') or '')[:240], 'job_id': job_id,
+                'job_in_progress': False, 'occurred_at': finished_at,
+                'source': 'anycubic-cloud-project-history', 'cloud_printer_name': name[:120],
+                'machine_type': machine_type, 'cloud_printer_id': cloud_printer_id,
+            }
+            await post_event(session, worker_url, bridge_token, payload)
+            events_sent += 1
+        await finish_history_command(session, worker_url, bridge_token, request_id, 'completed', projects_found, events_sent)
+        LOG.info('Ручная загрузка истории за 24 часа завершена: проектов проверено %s, событий отправлено %s', projects_found, events_sent)
+    except Exception as exc:
+        LOG.exception('Ошибка ручной загрузки истории Anycubic (%s): %s', request_id, exc)
+        await finish_history_command(session, worker_url, bridge_token, request_id, 'failed', projects_found, events_sent, str(exc))
+
+
+async def history_command_loop(api: Any, session: aiohttp.ClientSession, worker_url: str,
+                               bridge_token: str, poll_seconds: int = 30) -> None:
+    while True:
+        try:
+            request = await fetch_history_command(session, worker_url, bridge_token)
+            if request:
+                await process_history_request(api, session, worker_url, bridge_token, request)
+        except Exception as exc:
+            LOG.warning('Проверка команды ручной истории не удалась: %s', exc)
+        await asyncio.sleep(poll_seconds)
+
+
+async def printer_state_loop(api: Any, session: aiohttp.ClientSession, worker_url: str,
+                             bridge_token: str, poll_seconds: int) -> None:
+    while True:
+        started = asyncio.get_running_loop().time()
+        try:
+            await collect_and_send(api, session, worker_url, bridge_token)
+        except Exception as exc:
+            LOG.exception('Ошибка опроса состояния принтеров: %s', exc)
+        elapsed = asyncio.get_running_loop().time() - started
+        await asyncio.sleep(max(5, poll_seconds - elapsed))
+
 
 async def main() -> None:
     token = required("ANYCUBIC_TOKEN")
@@ -318,16 +372,11 @@ async def main() -> None:
             raise RuntimeError("Anycubic Cloud не принял токен. Получи свежий токен Slicer Next и обнови ANYCUBIC_TOKEN в Railway.")
         LOG.info("Авторизация Anycubic Cloud успешна. Интервал опроса (POLL_SECONDS): %s сек.", poll_seconds)
 
-        while True:
-            started = asyncio.get_running_loop().time()
-            try:
-                await collect_and_send(api, session, worker_url, bridge_token)
-            except Exception as exc:
-                # Keep the process alive and retry next cycle. Do not log
-                # request headers, token values, or the whole auth object.
-                LOG.exception("Ошибка цикла опроса: %s", exc)
-            elapsed = asyncio.get_running_loop().time() - started
-            await asyncio.sleep(max(5, poll_seconds - elapsed))
+        LOG.info('История Anycubic автоматически не загружается. Команды ручной загрузки проверяются раз в 30 секунд.')
+        await asyncio.gather(
+            printer_state_loop(api, session, worker_url, bridge_token, poll_seconds),
+            history_command_loop(api, session, worker_url, bridge_token, 30),
+        )
 
 
 if __name__ == "__main__":
