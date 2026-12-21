@@ -249,6 +249,7 @@ async def collect_and_send(api: Any, session: aiohttp.ClientSession, worker_url:
     if mapped_count == 0:
         raise RuntimeError("Не удалось передать текущее состояние принтеров. Проверь ошибки выше.")
     LOG.info("Опрос состояния завершён: %s из %s принтеров", mapped_count, len(printer_by_cloud_id))
+    return mapped_count
 
 async def fetch_history_command(session: aiohttp.ClientSession, worker_url: str, bridge_token: str) -> dict[str, Any] | None:
     url = worker_url.rstrip('/') + '/api/printer/history/next'
@@ -331,12 +332,22 @@ async def process_history_request(api: Any, session: aiohttp.ClientSession, work
 
 
 async def history_command_loop(api: Any, session: aiohttp.ClientSession, worker_url: str,
-                               bridge_token: str, poll_seconds: int = 30) -> None:
+                               bridge_token: str, poll_seconds: int = 15) -> None:
     while True:
         try:
             request = await fetch_history_command(session, worker_url, bridge_token)
             if request:
-                await process_history_request(api, session, worker_url, bridge_token, request)
+                if str(request.get('request_type') or 'history') == 'refresh':
+                    request_id = str(request.get('id') or '')
+                    try:
+                        sent = await collect_and_send(api, session, worker_url, bridge_token)
+                        await finish_history_command(session, worker_url, bridge_token, request_id, 'completed', sent or 0, sent or 0)
+                        LOG.info("Ручное обновление статусов завершено: отправлено состояний %s", sent or 0)
+                    except Exception as exc:
+                        LOG.exception("Ручное обновление статусов не удалось: %s", exc)
+                        await finish_history_command(session, worker_url, bridge_token, request_id, 'failed', 0, 0, str(exc))
+                else:
+                    await process_history_request(api, session, worker_url, bridge_token, request)
         except Exception as exc:
             LOG.warning('Проверка команды ручной истории не удалась: %s', exc)
         await asyncio.sleep(poll_seconds)
@@ -372,10 +383,10 @@ async def main() -> None:
             raise RuntimeError("Anycubic Cloud не принял токен. Получи свежий токен Slicer Next и обнови ANYCUBIC_TOKEN в Railway.")
         LOG.info("Авторизация Anycubic Cloud успешна. Интервал опроса (POLL_SECONDS): %s сек.", poll_seconds)
 
-        LOG.info('История Anycubic автоматически не загружается. Команды ручной загрузки проверяются раз в 30 секунд.')
+        LOG.info('История Anycubic автоматически не загружается. Команды ручного обновления проверяются раз в 15 секунд.')
         await asyncio.gather(
             printer_state_loop(api, session, worker_url, bridge_token, poll_seconds),
-            history_command_loop(api, session, worker_url, bridge_token, 30),
+            history_command_loop(api, session, worker_url, bridge_token, 15),
         )
 
 
